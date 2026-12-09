@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/pmb_data_store.dart';
+import '../../widgets/pmb_widgets.dart';
 import 'maba_formulir_screen.dart';
 
 /// ============================================================================
@@ -288,53 +289,60 @@ class MabaProfilScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
+                Material(
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFECEEF8)),
+                    side: const BorderSide(color: Color(0xFFECEEF8)),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
+                  child: InkWell(
+                    onTap: () => showPmbPrivacyPolicyModal(context),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEBF2FF),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Text('🔒', style: TextStyle(fontSize: 16)),
-                          ),
-                          const SizedBox(width: 12),
-                          const Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          Row(
                             children: [
-                              Text(
-                                'Kebijakan Privasi Data',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF161A30),
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEBF2FF),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
+                                alignment: Alignment.center,
+                                child: const Text('🔒', style: TextStyle(fontSize: 16)),
                               ),
-                              Text(
-                                'Keamanan arsip pendaftar Polibatam',
-                                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              const SizedBox(width: 12),
+                              const Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Kebijakan Privasi Data',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF161A30),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Keamanan arsip pendaftar Polibatam',
+                                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 22,
+                            color: Color(0xFF94A3B8),
+                          ),
                         ],
                       ),
-                      const Text(
-                        '›',
-                        style: TextStyle(fontSize: 18, color: Color(0xFF94A3B8)),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),

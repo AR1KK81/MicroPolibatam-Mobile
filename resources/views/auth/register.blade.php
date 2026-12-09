@@ -264,8 +264,9 @@
                         <span class="text-[#64748B] font-medium">Belum terima kode?</span>
                         <button
                             type="button"
-                            onclick="document.getElementById('resendOtpForm').submit()"
-                            class="inline-flex items-center gap-1.5 font-extrabold text-[#0052CC] hover:text-[#003E9C] hover:underline cursor-pointer"
+                            id="resendOtpBtn"
+                            onclick="if (!this.disabled) document.getElementById('resendOtpForm').submit()"
+                            class="inline-flex items-center gap-1.5 font-extrabold text-[#0052CC] hover:text-[#003E9C] hover:underline disabled:text-[#94A3B8] disabled:no-underline disabled:cursor-not-allowed cursor-pointer"
                         >
                             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <circle cx="12" cy="12" r="10" />
@@ -299,30 +300,6 @@
             <form id="resendOtpForm" method="POST" action="{{ route('register.otp.resend') }}" class="hidden">
                 @csrf
             </form>
-
-            <!-- Divider: ATAU DAFTAR LANGSUNG -->
-            <div class="my-5 flex items-center gap-3">
-                <div class="h-px flex-1 bg-[#E2E8F0]"></div>
-                <span class="text-[11px] font-bold tracking-[0.06em] text-[#94A3B8] uppercase">
-                    ATAU DAFTAR LANGSUNG
-                </span>
-                <div class="h-px flex-1 bg-[#E2E8F0]"></div>
-            </div>
-
-            <!-- Google Button -->
-            <button
-                type="button"
-                onclick="document.getElementById('registerEmail').focus()"
-                class="w-full rounded-[15px] border border-[#E8EEF8] bg-white hover:bg-[#F8FAFC] py-3.5 px-5 text-[14px] font-bold text-[#1E293B] shadow-[0_2px_12px_rgba(15,23,42,0.03)] inline-flex items-center justify-center gap-3 transition cursor-pointer"
-            >
-                <svg class="w-5 h-5" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5a4.7 4.7 0 0 1-2 3.1v2.6h3.3c1.9-1.8 3-4.4 3-7.5z" />
-                    <path fill="#34A853" d="M12 22c2.7 0 5-.9 6.7-2.4l-3.3-2.6c-.9.6-2.1 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H2.9v2.6A10 10 0 0 0 12 22z" />
-                    <path fill="#FBBC05" d="M6.3 13.8a6 6 0 0 1 0-3.6V7.6H2.9a10 10 0 0 0 0 8.8l3.4-2.6z" />
-                    <path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.9 1.5l2.9-2.9A10 10 0 0 0 2.9 7.6l3.4 2.6C7.1 7.7 9.4 5.9 12 5.9z" />
-                </svg>
-                <span>Lanjutkan dengan Google</span>
-            </button>
 
             <!-- Login Redirect -->
             <p class="mt-5 text-center text-[13.5px] text-[#64748B]">
@@ -429,6 +406,27 @@
                 const firstBox = document.getElementById('otpDigit0');
                 if (firstBox) {
                     firstBox.focus();
+                }
+
+                let remaining = 60;
+                const btn = document.getElementById('resendOtpBtn');
+                const label = document.getElementById('resendTimerText');
+                if (btn && label) {
+                    const renderTimer = () => {
+                        const mins = Math.floor(remaining / 60);
+                        const secs = String(remaining % 60).padStart(2, '0');
+                        label.textContent = 'Kirim ulang (' + mins + ':' + secs + ')';
+                        btn.disabled = remaining > 0;
+                    };
+                    renderTimer();
+                    const interval = setInterval(() => {
+                        remaining--;
+                        if (remaining <= 0) {
+                            remaining = 0;
+                            clearInterval(interval);
+                        }
+                        renderTimer();
+                    }, 1000);
                 }
             });
         @endif

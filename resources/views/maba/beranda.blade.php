@@ -310,35 +310,6 @@
         </div>
     </div>
 
-    <!-- Modal Pusat Bantuan -->
-    <div
-        id="mabaHelpModal"
-        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4"
-        onclick="if (event.target === this) { this.classList.add('hidden'); this.classList.remove('flex'); }"
-    >
-        <div class="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
-            <h3 class="text-lg font-extrabold text-[#161A30]">Pusat Bantuan &amp; Info PMB</h3>
-            <p class="text-[12.5px] text-[#64748B] mt-0.5">Hubungi petugas resmi Politeknik Negeri Batam</p>
-            <div class="mt-4 space-y-2.5">
-                @foreach ($contactPersons as $cp)
-                    <div class="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 flex items-center justify-between gap-2">
-                        <div>
-                            <p class="text-[13px] font-bold text-[#161A30]">{{ $cp->name }}</p>
-                            <p class="text-[11.5px] text-[#64748B]">{{ $cp->phone }}</p>
-                        </div>
-                        <a href="{{ $cp->whatsappUrl() }}" target="_blank" class="rounded-xl bg-[#10B981] text-white px-3 py-1.5 text-[11.5px] font-bold">
-                            Chat WA
-                        </a>
-                    </div>
-                @endforeach
-            </div>
-            <button
-                type="button"
-                onclick="document.getElementById('mabaHelpModal').classList.add('hidden'); document.getElementById('mabaHelpModal').classList.remove('flex');"
-                class="mt-4 w-full rounded-xl bg-[#F1F5F9] py-2.5 text-[13px] font-bold text-[#334155] cursor-pointer"
-            >
-                Tutup
-            </button>
-        </div>
-    </div>
+    <!-- Modal Pusat Bantuan & Info (FAQ) -->
+    <x-faq-modal id="mabaHelpModal" :contactPersons="$contactPersons" />
 </x-layouts.app>

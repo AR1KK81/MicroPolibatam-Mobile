@@ -1,8 +1,13 @@
 *.log
 .DS_Store
 .env
+.env.bak
 .env.backup
 .env.production
+/.dart_tool/
+/build/
+.flutter-plugins
+.flutter-plugins-dependencies
 .phpactor.json
 .phpunit.result.cache
 /.codex

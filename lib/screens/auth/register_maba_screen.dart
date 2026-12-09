@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import '../../services/pmb_data_store.dart';
+import '../../widgets/pmb_widgets.dart';
 
 /// ============================================================================
 /// HALAMAN DAFTAR AKUN MABA (2 LANGKAH + 6 KOTAK OTP)
@@ -23,9 +28,17 @@ class _RegisterMabaScreenState extends State<RegisterMabaScreen> {
     6,
     (_) => TextEditingController(),
   );
+  final List<FocusNode> _otpFocusNodes = List.generate(6, (_) => FocusNode());
   String? _statusMessage;
   String? _errorMessage;
-  String _devOtp = '482910';
+  String? _devOtp;
+  String? _sentEmail;
+  bool _isSendingOtp = false;
+  bool _isVerifying = false;
+  Timer? _resendTimer;
+  int _resendSeconds = 0;
+
+  static const String _apiBase = 'http://127.0.0.1:8000/api/pmb';
 
   @override
   void dispose() {
@@ -35,51 +48,188 @@ class _RegisterMabaScreenState extends State<RegisterMabaScreen> {
     for (final c in _otpControllers) {
       c.dispose();
     }
+    for (final f in _otpFocusNodes) {
+      f.dispose();
+    }
+    _resendTimer?.cancel();
     super.dispose();
   }
 
-  void _sendOtpCode() {
-    setState(() {
-      _errorMessage = null;
-      _statusMessage = null;
-    });
-    if (_emailController.text.trim().isEmpty) {
-      setState(() => _errorMessage = 'Masukkan alamat email Gmail aktif terlebih dahulu.');
-      return;
-    }
-    if (_passwordController.text.length < 6) {
-      setState(() => _errorMessage = 'Kata sandi akun minimal 6 karakter.');
-      return;
-    }
-    setState(() {
-      _devOtp = '482910';
-      _statusMessage =
-          'Kode verifikasi 6 digit telah dikirimkan ke ${_emailController.text.trim()}.';
+  void _startResendCountdown() {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendSeconds <= 1) {
+        timer.cancel();
+        setState(() => _resendSeconds = 0);
+      } else {
+        setState(() => _resendSeconds--);
+      }
     });
   }
 
+  String get _formattedCountdown {
+    final mins = _resendSeconds ~/ 60;
+    final secs = (_resendSeconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  void _handleOtpChanged(int index, String raw) {
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits.length > 1) {
+      // Support paste 6-digit OTP or fast typing across boxes
+      for (int i = 0; i < digits.length && (index + i) < 6; i++) {
+        _otpControllers[index + i].text = digits[i];
+        _otpControllers[index + i].selection = const TextSelection.collapsed(offset: 1);
+      }
+      final nextIdx = (index + digits.length).clamp(0, 5);
+      if (index + digits.length >= 6) {
+        _otpFocusNodes[5].unfocus();
+      } else {
+        _otpFocusNodes[nextIdx].requestFocus();
+      }
+      return;
+    }
+
+    if (digits.isNotEmpty) {
+      final single = digits.substring(0, 1);
+      if (_otpControllers[index].text != single) {
+        _otpControllers[index].text = single;
+        _otpControllers[index].selection = const TextSelection.collapsed(offset: 1);
+      }
+      if (index < 5) {
+        _otpFocusNodes[index + 1].requestFocus();
+      } else {
+        _otpFocusNodes[index].unfocus();
+      }
+    } else if (index > 0) {
+      _otpFocusNodes[index - 1].requestFocus();
+    }
+  }
+
+  Future<void> _sendOtpCode() async {
+    setState(() {
+      _errorMessage = null;
+      _statusMessage = null;
+      _isSendingOtp = true;
+    });
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (email.isEmpty) {
+      setState(() {
+        _isSendingOtp = false;
+        _errorMessage = 'Masukkan alamat email Gmail aktif terlebih dahulu.';
+      });
+      return;
+    }
+    if (password.length < 6) {
+      setState(() {
+        _isSendingOtp = false;
+        _errorMessage = 'Kata sandi akun minimal 6 karakter.';
+      });
+      return;
+    }
+
+    try {
+      final resp = await http.post(
+        Uri.parse('$_apiBase/register/send-otp'),
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: jsonEncode({'email': email, 'password': password}),
+      );
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (!mounted) return;
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        for (final c in _otpControllers) {
+          c.clear();
+        }
+        setState(() {
+          _sentEmail = email.toLowerCase();
+          _devOtp = data['dev_otp'] as String?;
+          _statusMessage = (data['message'] as String?) ??
+              'Kode verifikasi 6 digit telah dikirim ke $email.';
+          _isSendingOtp = false;
+        });
+        _startResendCountdown();
+        _otpFocusNodes.first.requestFocus();
+      } else {
+        final errors = data['errors'] as Map<String, dynamic>?;
+        final firstErr = errors != null && errors.values.isNotEmpty
+            ? (errors.values.first as List).first.toString()
+            : (data['message'] as String?) ?? 'Gagal mengirim kode OTP.';
+        setState(() {
+          _errorMessage = firstErr;
+          _isSendingOtp = false;
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSendingOtp = false;
+        _errorMessage =
+            'Tidak dapat terhubung ke server Laravel (http://127.0.0.1:8000). Pastikan "php artisan serve" sudah berjalan.';
+      });
+    }
+  }
+
   void _fillOtpAutomatically() {
+    final code = _devOtp;
+    if (code == null || code.length < 6) return;
     for (int i = 0; i < 6; i++) {
-      _otpControllers[i].text = _devOtp[i];
+      _otpControllers[i].text = code[i];
     }
     setState(() {});
   }
 
-  void _verifyAndRegister() {
-    setState(() => _errorMessage = null);
-    final otp = _otpControllers.map((c) => c.text.trim()).join();
-    if (otp.length < 6) {
-      setState(() => _errorMessage = 'Masukkan 6 digit kode OTP terlebih dahulu.');
+  Future<void> _verifyAndRegister() async {
+    setState(() {
+      _errorMessage = null;
+      _isVerifying = true;
+    });
+    final otp = _otpControllers
+        .map((c) => c.text.replaceAll(RegExp(r'\D'), ''))
+        .map((s) => s.isEmpty ? '' : s[0])
+        .join();
+    if (otp.length != 6) {
+      setState(() {
+        _isVerifying = false;
+        _errorMessage = 'Masukkan tepat 6 digit kode OTP terlebih dahulu.';
+      });
       return;
     }
-    final email = _emailController.text.trim().isNotEmpty
-        ? _emailController.text.trim()
-        : 'nama.maba@gmail.com';
+    final email = (_sentEmail ?? _emailController.text.trim()).toLowerCase();
     final password =
         _passwordController.text.isNotEmpty ? _passwordController.text : 'password123';
-    widget.store.registerMaba(email, password);
-    if (mounted) {
-      Navigator.popUntil(context, (route) => route.isFirst);
+
+    try {
+      final resp = await http.post(
+        Uri.parse('$_apiBase/register/verify'),
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: jsonEncode({'email': email, 'otp': otp}),
+      );
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (!mounted) return;
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        widget.store.registerMaba(email, password);
+        if (mounted) {
+          Navigator.popUntil(context, (route) => route.isFirst);
+        }
+      } else {
+        setState(() {
+          _isVerifying = false;
+          _errorMessage = (data['message'] as String?) ?? 'Kode OTP salah atau kedaluwarsa.';
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isVerifying = false;
+        _errorMessage =
+            'Tidak dapat terhubung ke server Laravel (http://127.0.0.1:8000). Pastikan "php artisan serve" sudah berjalan.';
+      });
     }
   }
 
@@ -486,19 +636,33 @@ class _RegisterMabaScreenState extends State<RegisterMabaScreen> {
                               ),
                               const SizedBox(height: 14),
 
-                              // Button: Kirim Kode Verifikasi
+                              // Button: Kirim Kode Verifikasi (dikunci saat sedang mengirim atau countdown aktif)
                               SizedBox(
                                 width: double.infinity,
                                 child: ElevatedButton.icon(
-                                  onPressed: _sendOtpCode,
-                                  icon: const Icon(Icons.send_outlined, size: 16),
-                                  label: const Text(
-                                    'Kirim Kode Verifikasi',
-                                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                                  onPressed: (_isSendingOtp || _resendSeconds > 0)
+                                      ? null
+                                      : _sendOtpCode,
+                                  icon: Icon(
+                                    _isSendingOtp ? Icons.hourglass_top : Icons.send_outlined,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    _isSendingOtp
+                                        ? 'Mengirim Kode OTP...'
+                                        : _resendSeconds > 0
+                                            ? 'Kode Terkirim ($_formattedCountdown)'
+                                            : 'Kirim Kode Verifikasi',
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: const Color(0xFF0052CC),
                                     foregroundColor: Colors.white,
+                                    disabledBackgroundColor: const Color(0xFF94A3B8),
+                                    disabledForegroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(vertical: 14),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
@@ -637,65 +801,67 @@ class _RegisterMabaScreenState extends State<RegisterMabaScreen> {
                               ),
                               const SizedBox(height: 12),
 
-                              // Kode OTP Lokal + Isi Otomatis
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF5F9FF),
-                                  borderRadius: BorderRadius.circular(13),
-                                  border: Border.all(color: const Color(0xFFBFDBFE)),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        const Text(
-                                          'Kode OTP Lokal: ',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFF0052CC),
+                              // Kode OTP Lokal + Isi Otomatis (Hanya tampil jika .env masih mode log/simulasi)
+                              if (_devOtp != null) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF5F9FF),
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Text(
+                                            'Kode OTP Lokal: ',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF0052CC),
+                                            ),
                                           ),
-                                        ),
-                                        Text(
-                                          _devOtp,
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            fontFamily: 'monospace',
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 2.0,
-                                            color: Color(0xFF0A3D91),
+                                          Text(
+                                            _devOtp!,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontFamily: 'monospace',
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 2.0,
+                                              color: Color(0xFF0A3D91),
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    InkWell(
-                                      onTap: _fillOtpAutomatically,
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF0052CC),
-                                          borderRadius: BorderRadius.circular(8),
-                                        ),
-                                        child: const Text(
-                                          'Isi Otomatis',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
+                                        ],
+                                      ),
+                                      InkWell(
+                                        onTap: _fillOtpAutomatically,
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF0052CC),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: const Text(
+                                            'Isi Otomatis',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 14),
+                                const SizedBox(height: 14),
+                              ],
 
                               // 6-Digit OTP Boxes
                               const Text(
@@ -714,32 +880,48 @@ class _RegisterMabaScreenState extends State<RegisterMabaScreen> {
                                       padding: EdgeInsets.only(right: index < 5 ? 8 : 0),
                                       child: SizedBox(
                                         height: 52,
-                                        child: TextField(
-                                          controller: _otpControllers[index],
-                                          textAlign: TextAlign.center,
-                                          maxLength: 1,
-                                          keyboardType: TextInputType.number,
-                                          style: const TextStyle(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF0A3D91),
-                                          ),
-                                          decoration: InputDecoration(
-                                            counterText: '',
-                                            hintText: '-',
-                                            hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
-                                            filled: true,
-                                            fillColor: const Color(0xFFF1F5FC),
-                                            contentPadding: EdgeInsets.zero,
-                                            border: OutlineInputBorder(
-                                              borderRadius: BorderRadius.circular(13),
-                                              borderSide: BorderSide.none,
+                                        child: Focus(
+                                          onKeyEvent: (_, event) {
+                                            if (event is KeyDownEvent &&
+                                                event.logicalKey == LogicalKeyboardKey.backspace &&
+                                                _otpControllers[index].text.isEmpty &&
+                                                index > 0) {
+                                              _otpFocusNodes[index - 1].requestFocus();
+                                              return KeyEventResult.handled;
+                                            }
+                                            return KeyEventResult.ignored;
+                                          },
+                                          child: TextField(
+                                            controller: _otpControllers[index],
+                                            focusNode: _otpFocusNodes[index],
+                                            textAlign: TextAlign.center,
+                                            keyboardType: TextInputType.number,
+                                            inputFormatters: [
+                                              FilteringTextInputFormatter.digitsOnly,
+                                            ],
+                                            onChanged: (val) => _handleOtpChanged(index, val),
+                                            style: const TextStyle(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w800,
+                                              color: Color(0xFF0A3D91),
                                             ),
-                                            focusedBorder: OutlineInputBorder(
-                                              borderRadius: BorderRadius.circular(13),
-                                              borderSide: const BorderSide(
-                                                color: Color(0xFF0052CC),
-                                                width: 2,
+                                            decoration: InputDecoration(
+                                              counterText: '',
+                                              hintText: '-',
+                                              hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
+                                              filled: true,
+                                              fillColor: const Color(0xFFF1F5FC),
+                                              contentPadding: EdgeInsets.zero,
+                                              border: OutlineInputBorder(
+                                                borderRadius: BorderRadius.circular(13),
+                                                borderSide: BorderSide.none,
+                                              ),
+                                              focusedBorder: OutlineInputBorder(
+                                                borderRadius: BorderRadius.circular(13),
+                                                borderSide: const BorderSide(
+                                                  color: Color(0xFF0052CC),
+                                                  width: 2,
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -764,21 +946,29 @@ class _RegisterMabaScreenState extends State<RegisterMabaScreen> {
                                     ),
                                   ),
                                   InkWell(
-                                    onTap: _sendOtpCode,
-                                    child: const Row(
+                                    onTap: (_resendSeconds > 0 || _isSendingOtp)
+                                        ? null
+                                        : _sendOtpCode,
+                                    child: Row(
                                       children: [
                                         Icon(
                                           Icons.access_time,
                                           size: 14,
-                                          color: Color(0xFF0052CC),
+                                          color: _resendSeconds > 0
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF0052CC),
                                         ),
-                                        SizedBox(width: 5),
+                                        const SizedBox(width: 5),
                                         Text(
-                                          'Kirim ulang (0:00)',
+                                          _resendSeconds > 0
+                                              ? 'Kirim ulang ($_formattedCountdown)'
+                                              : 'Kirim ulang (0:00)',
                                           style: TextStyle(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w800,
-                                            color: Color(0xFF0052CC),
+                                            color: _resendSeconds > 0
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF0052CC),
                                           ),
                                         ),
                                       ],
@@ -791,29 +981,37 @@ class _RegisterMabaScreenState extends State<RegisterMabaScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Big Primary Action Button: Verifikasi & Masuk
+                        // Big Primary Action Button: Verifikasi & Masuk (dikunci saat proses verifikasi)
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: _verifyAndRegister,
+                            onPressed: _isVerifying ? null : _verifyAndRegister,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF003E9C),
                               foregroundColor: Colors.white,
+                              disabledBackgroundColor: const Color(0xFF94A3B8),
+                              disabledForegroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               elevation: 3,
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  'Verifikasi & Masuk',
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                                  _isVerifying ? 'Memverifikasi...' : 'Verifikasi & Masuk',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
-                                SizedBox(width: 8),
-                                Icon(Icons.arrow_forward, size: 20),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  _isVerifying ? Icons.hourglass_top : Icons.arrow_forward,
+                                  size: 20,
+                                ),
                               ],
                             ),
                           ),
@@ -821,79 +1019,32 @@ class _RegisterMabaScreenState extends State<RegisterMabaScreen> {
                         const SizedBox(height: 10),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 330),
-                          child: const Text(
-                            'Dengan menekan tombol di atas, Anda menyetujui Ketentuan Layanan & Privasi PMB Polibatam',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              height: 1.5,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Divider: ATAU DAFTAR LANGSUNG
-                        const Row(
-                          children: [
-                            Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                            Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 12),
-                              child: Text(
-                                'ATAU DAFTAR LANGSUNG',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.6,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ),
-                            ),
-                            Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Google Button
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton(
-                            onPressed: () => _emailFocusNode.requestFocus(),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: const Color(0xFF1E293B),
-                              side: const BorderSide(color: Color(0xFFE8EEF8)),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(
-                                  width: 22,
-                                  height: 22,
-                                  alignment: Alignment.center,
-                                  child: const Text(
-                                    'G',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                      color: Color(0xFF4285F4),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                const Text(
-                                  'Lanjutkan dengan Google',
+                          child: InkWell(
+                            onTap: () => showPmbPrivacyPolicyModal(context),
+                            borderRadius: BorderRadius.circular(8),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                              child: Text.rich(
+                                TextSpan(
+                                  text: 'Dengan menekan tombol di atas, Anda menyetujui ',
                                   style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF1E293B),
+                                    fontSize: 11.5,
+                                    height: 1.5,
+                                    color: Color(0xFF64748B),
                                   ),
+                                  children: [
+                                    TextSpan(
+                                      text: 'Ketentuan Layanan & Privasi PMB Polibatam',
+                                      style: TextStyle(
+                                        color: Color(0xFF0052CC),
+                                        fontWeight: FontWeight.w700,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                                textAlign: TextAlign.center,
+                              ),
                             ),
                           ),
                         ),

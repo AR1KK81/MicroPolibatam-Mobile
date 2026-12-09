@@ -188,31 +188,57 @@
                                 <label for="password" class="block text-[13.5px] font-bold text-[#0F172A] mb-2">
                                     Kata Sandi Baru
                                 </label>
-                                <input
-                                    id="password"
-                                    name="password"
-                                    type="password"
-                                    required
-                                    autofocus
-                                    minlength="8"
-                                    placeholder="Minimal 8 karakter"
-                                    class="w-full rounded-[13px] border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-4 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0052CC] focus:bg-white focus:ring-3 focus:ring-[#0052CC]/12 focus:outline-none transition"
-                                >
+                                <div class="relative">
+                                    <input
+                                        id="password"
+                                        name="password"
+                                        type="password"
+                                        required
+                                        autofocus
+                                        minlength="8"
+                                        placeholder="Minimal 8 karakter"
+                                        class="w-full rounded-[13px] border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-4 pr-11 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0052CC] focus:bg-white focus:ring-3 focus:ring-[#0052CC]/12 focus:outline-none transition"
+                                    >
+                                    <button
+                                        type="button"
+                                        onclick="const el=document.getElementById('password'); el.type=el.type==='password'?'text':'password';"
+                                        aria-label="Tampilkan kata sandi baru"
+                                        class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                                    >
+                                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                            <circle cx="12" cy="12" r="3" />
+                                        </svg>
+                                    </button>
+                                </div>
                             </div>
 
                             <div>
                                 <label for="password_confirmation" class="block text-[13.5px] font-bold text-[#0F172A] mb-2">
                                     Konfirmasi Kata Sandi Baru
                                 </label>
-                                <input
-                                    id="password_confirmation"
-                                    name="password_confirmation"
-                                    type="password"
-                                    required
-                                    minlength="8"
-                                    placeholder="Ulangi kata sandi baru"
-                                    class="w-full rounded-[13px] border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-4 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0052CC] focus:bg-white focus:ring-3 focus:ring-[#0052CC]/12 focus:outline-none transition"
-                                >
+                                <div class="relative">
+                                    <input
+                                        id="password_confirmation"
+                                        name="password_confirmation"
+                                        type="password"
+                                        required
+                                        minlength="8"
+                                        placeholder="Ulangi kata sandi baru"
+                                        class="w-full rounded-[13px] border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-4 pr-11 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0052CC] focus:bg-white focus:ring-3 focus:ring-[#0052CC]/12 focus:outline-none transition"
+                                    >
+                                    <button
+                                        type="button"
+                                        onclick="const el=document.getElementById('password_confirmation'); el.type=el.type==='password'?'text':'password';"
+                                        aria-label="Tampilkan konfirmasi kata sandi baru"
+                                        class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                                    >
+                                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                            <circle cx="12" cy="12" r="3" />
+                                        </svg>
+                                    </button>
+                                </div>
                             </div>
 
                             <div class="pt-1">

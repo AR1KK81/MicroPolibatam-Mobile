@@ -72,6 +72,29 @@
                     </div>
                 </div>
 
+                <!-- Pengaturan & Bantuan -->
+                <div>
+                    <p class="text-[11px] font-extrabold tracking-wider text-[#64748B] uppercase mb-2 px-1">PENGATURAN &amp; BANTUAN</p>
+                    <button
+                        type="button"
+                        onclick="const m = document.getElementById('privacyPolicyModal'); m.classList.remove('hidden'); m.classList.add('flex');"
+                        class="w-full rounded-[20px] bg-white hover:bg-[#F8FAFF] border border-[#ECEEF8] p-3.5 flex items-center justify-between gap-3 text-left shadow-[0_2px_12px_rgba(15,23,42,0.025)] transition cursor-pointer"
+                    >
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-[#EBF2FF] flex items-center justify-center text-[16px] shrink-0">
+                                🔒
+                            </div>
+                            <div>
+                                <p class="text-[13px] font-extrabold text-[#161A30]">Kebijakan Privasi Data</p>
+                                <p class="text-[11px] text-[#64748B]">Keamanan arsip pendaftar Polibatam</p>
+                            </div>
+                        </div>
+                        <svg class="w-4 h-4 text-[#94A3B8] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="9 18 15 12 9 6" />
+                        </svg>
+                    </button>
+                </div>
+
                 <!-- Logout Button -->
                 <form method="POST" action="{{ route('logout') }}" class="pt-2">
                     @csrf
@@ -116,4 +139,6 @@
             </nav>
         </div>
     </div>
+
+    <x-privacy-policy-modal />
 </x-layouts.app>

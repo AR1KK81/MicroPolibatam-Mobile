@@ -23,9 +23,13 @@ Route::get('/', function (Request $request): RedirectResponse {
 
 Route::get('/landing', fn (): View => view('landing'))->name('landing');
 
-Route::prefix('api/pmb')->group(function (): void {
+Route::prefix('api/pmb')->middleware('flutter.cors')->group(function (): void {
     Route::get('/bootstrap', [PmbApiController::class, 'bootstrap'])->name('api.pmb.bootstrap');
     Route::post('/login', [PmbApiController::class, 'login'])->name('api.pmb.login');
+    Route::post('/register/send-otp', [PmbApiController::class, 'sendRegisterOtp'])->name('api.pmb.register.send-otp');
+    Route::post('/register/verify', [PmbApiController::class, 'verifyRegisterOtp'])->name('api.pmb.register.verify');
+    Route::post('/forgot-password/send-otp', [PmbApiController::class, 'sendForgotOtp'])->name('api.pmb.forgot.send-otp');
+    Route::post('/forgot-password/reset', [PmbApiController::class, 'resetForgotPassword'])->name('api.pmb.forgot.reset');
 });
 
 Route::middleware('guest')->group(function (): void {

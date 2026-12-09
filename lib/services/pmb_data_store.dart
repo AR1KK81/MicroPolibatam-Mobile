@@ -579,6 +579,40 @@ class PmbDataStore extends ChangeNotifier {
     return null;
   }
 
+  void loginFromApiUser({
+    required int userId,
+    required String name,
+    required String email,
+    required String role,
+    required bool isVerified,
+    String password = '',
+  }) {
+    final cleanEmail = email.trim().toLowerCase();
+    final matched = users.where((u) => u.email.toLowerCase() == cleanEmail).toList();
+    if (matched.isNotEmpty) {
+      matched.first.name = name;
+      matched.first.role = role;
+      matched.first.isVerified = isVerified;
+      if (password.isNotEmpty) {
+        matched.first.password = password;
+      }
+      currentUser = matched.first;
+    } else {
+      final synced = UserAccount(
+        userId: userId,
+        name: name,
+        email: cleanEmail,
+        password: password.isNotEmpty ? password : 'password123',
+        role: role,
+        isVerified: isVerified,
+      );
+      users.add(synced);
+      currentUser = synced;
+    }
+    recordAudit(cleanEmail, 'LOGIN', 'Portal Auth', 'Berhasil masuk sebagai $role');
+    notifyListeners();
+  }
+
   void logout() {
     if (currentUser != null) {
       recordAudit(currentUser!.email, 'LOGOUT', 'Portal Auth', 'Keluar dari sesi aplikasi');

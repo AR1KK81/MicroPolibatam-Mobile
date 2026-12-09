@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import '../../services/pmb_data_store.dart';
 import '../../widgets/pmb_widgets.dart';
 import 'register_maba_screen.dart';
@@ -22,7 +24,10 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _rememberMe = true;
+  bool _isLoading = false;
   String? _errorMessage;
+
+  static const String _apiBase = 'http://127.0.0.1:8000/api/pmb';
 
   @override
   void dispose() {
@@ -31,11 +36,61 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
-    setState(() => _errorMessage = null);
-    final err = widget.store.login(_emailController.text, _passwordController.text);
-    if (err != null) {
-      setState(() => _errorMessage = err);
+  Future<void> _handleLogin() async {
+    setState(() {
+      _errorMessage = null;
+      _isLoading = true;
+    });
+
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Email akun dan kata sandi wajib diisi.';
+      });
+      return;
+    }
+
+    try {
+      final resp = await http.post(
+        Uri.parse('$_apiBase/login'),
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: jsonEncode({'email': email, 'password': password}),
+      );
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (!mounted) return;
+
+      if (resp.statusCode >= 200 && resp.statusCode < 300 && data['user'] != null) {
+        final u = data['user'] as Map<String, dynamic>;
+        setState(() => _isLoading = false);
+        widget.store.loginFromApiUser(
+          userId: (u['user_id'] as num).toInt(),
+          name: (u['name'] as String?) ?? email,
+          email: (u['email'] as String?) ?? email,
+          role: (u['role'] as String?) ?? 'maba',
+          isVerified: (u['is_verified'] as bool?) ?? true,
+          password: password,
+        );
+        return;
+      }
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = (data['message'] as String?) ??
+            'Email akun atau kata sandi yang Anda masukkan salah.';
+      });
+    } catch (_) {
+      // Fallback ke data lokal hanya jika server Laravel sedang tidak aktif
+      if (!mounted) return;
+      final err = widget.store.login(email, password);
+      setState(() {
+        _isLoading = false;
+        if (err != null) {
+          _errorMessage = err;
+        }
+      });
     }
   }
 
@@ -468,10 +523,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                     SizedBox(
                                       width: double.infinity,
                                       child: ElevatedButton(
-                                        onPressed: _handleLogin,
+                                        onPressed: _isLoading ? null : _handleLogin,
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: const Color(0xFF0052CC),
                                           foregroundColor: Colors.white,
+                                          disabledBackgroundColor: const Color(0xFF94A3B8),
+                                          disabledForegroundColor: Colors.white,
                                           padding: const EdgeInsets.symmetric(vertical: 15),
                                           shape: RoundedRectangleBorder(
                                             borderRadius: BorderRadius.circular(14),
@@ -480,14 +537,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                           shadowColor:
                                               const Color(0xFF0052CC).withValues(alpha: 0.3),
                                         ),
-                                        child: const Row(
+                                        child: Row(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
-                                            Icon(Icons.login_rounded, size: 19),
-                                            SizedBox(width: 9),
+                                            Icon(
+                                              _isLoading
+                                                  ? Icons.hourglass_top
+                                                  : Icons.login_rounded,
+                                              size: 19,
+                                            ),
+                                            const SizedBox(width: 9),
                                             Text(
-                                              'Masuk',
-                                              style: TextStyle(
+                                              _isLoading ? 'Memproses...' : 'Masuk',
+                                              style: const TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w700,
                                               ),

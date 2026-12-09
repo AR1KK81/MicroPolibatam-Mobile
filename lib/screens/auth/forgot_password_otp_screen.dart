@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import '../../services/pmb_data_store.dart';
 import '../../widgets/pmb_widgets.dart';
 
@@ -24,6 +26,8 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
   String? _statusMessage;
   String? _errorMessage;
   String? _devOtp;
+  bool _obscureNewPass = true;
+  bool _obscureConfirmPass = true;
 
   @override
   void dispose() {
@@ -34,22 +38,42 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
     super.dispose();
   }
 
-  void _sendOtp() {
+  static const String _apiBase = 'http://127.0.0.1:8000/api/pmb';
+
+  Future<void> _sendOtp() async {
     setState(() {
       _errorMessage = null;
       _statusMessage = null;
     });
     final cleanEmail = _emailController.text.trim().toLowerCase();
-    final exists = widget.store.users.any((u) => u.email.toLowerCase() == cleanEmail);
-    if (!exists) {
-      setState(() => _errorMessage = 'Email tidak ditemukan di database PMB Polibatam.');
-      return;
+    try {
+      final resp = await http.post(
+        Uri.parse('$_apiBase/forgot-password/send-otp'),
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: jsonEncode({'email': cleanEmail}),
+      );
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (!mounted) return;
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        setState(() {
+          _step = 'verify';
+          _devOtp = data['dev_otp'] as String?;
+          _statusMessage = (data['message'] as String?) ??
+              'Kode OTP 6-digit pemulihan telah dikirim ke $cleanEmail.';
+        });
+      } else {
+        setState(() {
+          _errorMessage =
+              (data['message'] as String?) ?? 'Email tidak ditemukan di database PMB Polibatam.';
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'Tidak dapat terhubung ke server Laravel (http://127.0.0.1:8000). Pastikan "php artisan serve" sudah berjalan.';
+      });
     }
-    setState(() {
-      _step = 'verify';
-      _devOtp = '482910';
-      _statusMessage = 'Kode OTP 6-digit pemulihan telah dikirim ke ${_emailController.text}.';
-    });
   }
 
   void _verifyOtp() {
@@ -64,7 +88,7 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
     });
   }
 
-  void _saveNewPassword() {
+  Future<void> _saveNewPassword() async {
     setState(() => _errorMessage = null);
     if (_newPassController.text.length < 8) {
       setState(() => _errorMessage = 'Kata sandi baru minimal 8 karakter.');
@@ -74,14 +98,38 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
       setState(() => _errorMessage = 'Konfirmasi kata sandi tidak cocok.');
       return;
     }
-    widget.store.resetPasswordByEmail(_emailController.text, _newPassController.text);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Kata sandi berhasil diperbarui! Silakan masuk dengan kata sandi baru.'),
-        backgroundColor: Color(0xFF059669),
-      ),
-    );
-    Navigator.pop(context);
+    try {
+      final resp = await http.post(
+        Uri.parse('$_apiBase/forgot-password/reset'),
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: jsonEncode({
+          'email': _emailController.text.trim().toLowerCase(),
+          'otp': _otpController.text.trim(),
+          'password': _newPassController.text,
+        }),
+      );
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (!mounted) return;
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        widget.store.resetPasswordByEmail(_emailController.text, _newPassController.text);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Kata sandi berhasil diperbarui! Silakan masuk dengan kata sandi baru.'),
+            backgroundColor: Color(0xFF059669),
+          ),
+        );
+        Navigator.pop(context);
+      } else {
+        setState(() {
+          _errorMessage = (data['message'] as String?) ?? 'Gagal memperbarui kata sandi.';
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Tidak dapat terhubung ke server Laravel (http://127.0.0.1:8000).';
+      });
+    }
   }
 
   @override
@@ -590,10 +638,34 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
                                       const SizedBox(height: 8),
                                       TextField(
                                         controller: _newPassController,
-                                        obscureText: true,
+                                        obscureText: _obscureNewPass,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          color: Color(0xFF0F172A),
+                                        ),
                                         decoration: InputDecoration(
                                           hintText: 'Minimal 8 karakter',
                                           hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
+                                          prefixIcon: const Icon(
+                                            Icons.lock_outline,
+                                            size: 18,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                          suffixIcon: IconButton(
+                                            tooltip: _obscureNewPass
+                                                ? 'Tampilkan kata sandi'
+                                                : 'Sembunyikan kata sandi',
+                                            onPressed: () => setState(
+                                              () => _obscureNewPass = !_obscureNewPass,
+                                            ),
+                                            icon: Icon(
+                                              _obscureNewPass
+                                                  ? Icons.visibility_outlined
+                                                  : Icons.visibility_off_outlined,
+                                              size: 18,
+                                              color: const Color(0xFF64748B),
+                                            ),
+                                          ),
                                           filled: true,
                                           fillColor: const Color(0xFFF8FAFC),
                                           contentPadding: const EdgeInsets.symmetric(
@@ -607,6 +679,13 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
                                           enabledBorder: OutlineInputBorder(
                                             borderRadius: BorderRadius.circular(13),
                                             borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                          ),
+                                          focusedBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(13),
+                                            borderSide: const BorderSide(
+                                              color: Color(0xFF0052CC),
+                                              width: 1.5,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -622,10 +701,34 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
                                       const SizedBox(height: 8),
                                       TextField(
                                         controller: _confirmPassController,
-                                        obscureText: true,
+                                        obscureText: _obscureConfirmPass,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          color: Color(0xFF0F172A),
+                                        ),
                                         decoration: InputDecoration(
                                           hintText: 'Ulangi kata sandi baru',
                                           hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
+                                          prefixIcon: const Icon(
+                                            Icons.lock_outline,
+                                            size: 18,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                          suffixIcon: IconButton(
+                                            tooltip: _obscureConfirmPass
+                                                ? 'Tampilkan kata sandi'
+                                                : 'Sembunyikan kata sandi',
+                                            onPressed: () => setState(
+                                              () => _obscureConfirmPass = !_obscureConfirmPass,
+                                            ),
+                                            icon: Icon(
+                                              _obscureConfirmPass
+                                                  ? Icons.visibility_outlined
+                                                  : Icons.visibility_off_outlined,
+                                              size: 18,
+                                              color: const Color(0xFF64748B),
+                                            ),
+                                          ),
                                           filled: true,
                                           fillColor: const Color(0xFFF8FAFC),
                                           contentPadding: const EdgeInsets.symmetric(
@@ -639,6 +742,13 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
                                           enabledBorder: OutlineInputBorder(
                                             borderRadius: BorderRadius.circular(13),
                                             borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                          ),
+                                          focusedBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(13),
+                                            borderSide: const BorderSide(
+                                              color: Color(0xFF0052CC),
+                                              width: 1.5,
+                                            ),
                                           ),
                                         ),
                                       ),

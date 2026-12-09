@@ -219,72 +219,8 @@
         </footer>
     </div>
 
-    <!-- Modal: Pusat Bantuan & Info (Connected to contact_persons table) -->
-    <div
-        id="helpModal"
-        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4"
-        onclick="if (event.target === this) closeModal('helpModal')"
-    >
-        <div class="w-full max-w-md rounded-[22px] bg-white border border-[#E3ECFB] p-6 shadow-2xl">
-            <div class="flex items-start justify-between gap-3 mb-4">
-                <div>
-                    <span class="inline-block rounded-full bg-[#CCFBF1] px-3 py-0.5 text-[10.5px] font-extrabold tracking-wider text-[#059669] uppercase">
-                        Layanan Terpadu
-                    </span>
-                    <h2 class="mt-1.5 text-lg font-extrabold text-[#0F172A]">
-                        Pusat Bantuan &amp; Informasi
-                    </h2>
-                    <p class="text-[12.5px] text-[#64748B] mt-0.5">
-                        Senin – Jumat (08.00 – 17.00 WIB)
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    onclick="closeModal('helpModal')"
-                    class="rounded-full p-1.5 text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A] transition cursor-pointer"
-                >
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18" />
-                        <line x1="6" y1="6" x2="18" y2="18" />
-                    </svg>
-                </button>
-            </div>
-
-            <div class="space-y-3">
-                @forelse ($contactPersons as $cp)
-                    <div class="rounded-[14px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 flex items-center justify-between gap-3">
-                        <div>
-                            <p class="text-[13.5px] font-bold text-[#0F172A]">{{ $cp->name }}</p>
-                            <p class="text-[12px] text-[#64748B] mt-0.5">{{ $cp->email }}</p>
-                            <p class="text-[12px] font-semibold text-[#0052CC] mt-1">{{ $cp->phone }}</p>
-                        </div>
-                        <a
-                            href="{{ $cp->whatsappUrl() }}"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="shrink-0 rounded-xl bg-[#10B981] hover:bg-[#059669] px-3.5 py-2 text-[12px] font-bold text-white transition"
-                        >
-                            Chat WA
-                        </a>
-                    </div>
-                @empty
-                    <p class="text-[13px] text-[#64748B] py-2">
-                        Silakan hubungi layanan akademik Politeknik Negeri Batam pada jam operasional.
-                    </p>
-                @endforelse
-            </div>
-
-            <div class="mt-5 flex justify-end">
-                <button
-                    type="button"
-                    onclick="closeModal('helpModal')"
-                    class="rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] px-4 py-2 text-[13px] font-bold text-[#334155] transition cursor-pointer"
-                >
-                    Tutup
-                </button>
-            </div>
-        </div>
-    </div>
+    <!-- Modal: Pusat Bantuan & Info / FAQ (Connected to contact_persons table) -->
+    <x-faq-modal id="helpModal" :contactPersons="$contactPersons" />
 
     <!-- Modal: Lupa Kata Sandi -->
     <div

@@ -59,17 +59,12 @@ class RegisterMabaController extends Controller
         $password = (string) $validated['password'];
 
         $otpCode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $isLogMailer = in_array((string) config('mail.default'), ['log', 'array'], true);
 
-        $cacheData = [
-            'email' => $email,
-            'password_hash' => Hash::make($password),
-            'otp_hash' => Hash::make($otpCode),
-            'attempts' => 0,
-            'dev_otp' => $isLogMailer ? $otpCode : null,
-        ];
-
-        Cache::put($this->cacheKey($email), $cacheData, now()->addMinutes(10));
+        if (in_array((string) config('mail.default'), ['log', 'array'], true)) {
+            return back()->withErrors([
+                'email' => 'Layanan pengiriman email OTP sedang tidak tersedia. Silakan hubungi Helpdesk PMB.',
+            ]);
+        }
 
         try {
             Mail::to($email)->send(new PasswordResetOtpMail(
@@ -77,10 +72,23 @@ class RegisterMabaController extends Controller
                 recipientEmail: $email,
                 expiresInMinutes: 10,
             ));
-        } catch (Throwable) {
-            $cacheData['dev_otp'] = $otpCode;
-            Cache::put($this->cacheKey($email), $cacheData, now()->addMinutes(10));
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withErrors([
+                'email' => 'Gagal mengirim kode OTP ke email Anda. Pastikan alamat email aktif atau hubungi Helpdesk PMB.',
+            ]);
         }
+
+        $cacheData = [
+            'email' => $email,
+            'password_hash' => Hash::make($password),
+            'otp_hash' => Hash::make($otpCode),
+            'attempts' => 0,
+            'dev_otp' => null,
+        ];
+
+        Cache::put($this->cacheKey($email), $cacheData, now()->addMinutes(10));
 
         $request->session()->put('register_maba_email', $email);
 

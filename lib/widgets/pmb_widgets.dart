@@ -318,180 +318,788 @@ class PmbBottomNavBar extends StatelessWidget {
   }
 }
 
-/// Modal "Pusat Bantuan & Info" yang sama persis dengan `resources/views/auth/login.blade.php` & `resources/views/maba/beranda.blade.php`
+/// Modal "Pusat Bantuan & Info" (FAQ) persis seperti Gambar 2 & `components/faq-modal.blade.php`
 void showPmbHelpdeskModal(BuildContext context, PmbDataStore store) {
-  final activeHelpdesks = store.helpdesks.where((h) => h.isActive).toList();
   showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (ctx) => Container(
-      constraints: const BoxConstraints(maxWidth: 430),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
+    builder: (ctx) => _PmbFaqModalSheet(store: store),
+  );
+}
+
+class _PmbFaqModalSheet extends StatefulWidget {
+  final PmbDataStore store;
+
+  const _PmbFaqModalSheet({required this.store});
+
+  @override
+  State<_PmbFaqModalSheet> createState() => _PmbFaqModalSheetState();
+}
+
+class _PmbFaqModalSheetState extends State<_PmbFaqModalSheet> {
+  final Set<int> _expandedIndices = {0};
+
+  static const List<Map<String, String>> _faqItems = [
+    {
+      'q': 'Di mana saya harus mendaftar akun Maba?',
+      'preview': '',
+      'a': 'Pendaftaran akun baru, pengisian biodata/formulir, unggah berkas persyaratan, hingga unggah bukti pembayaran dilakukan langsung di dalam aplikasi ini melalui menu Daftar Akun & Formulir Pendaftaran.',
+    },
+    {
+      'q': 'Aplikasi mobile ini digunakan untuk apa?',
+      'preview': 'Aplikasi ini digunakan untuk pendaftaran Maba,...',
+      'a': 'Aplikasi ini digunakan untuk pendaftaran calon Maba, pengisian formulir, unggah berkas & bukti transfer, serta memantau status verifikasi secara real-time.',
+    },
+    {
+      'q': 'Berapa biaya pendaftaran & metode bayarnya?',
+      'preview': 'Biaya seleksi Rp200.000 melalui transfer Bank BNI...',
+      'a': 'Biaya pendaftaran sebesar Rp200.000 yang dibayarkan melalui transfer rekening Bank BNI resmi Polibatam, lalu bukti transfer diunggah di tahap 3 formulir.',
+    },
+    {
+      'q': 'Bagaimana jika berkas KTP/Ijazah ditolak?',
+      'preview': '',
+      'a': 'Jika status berkas Perlu Revisi, silakan baca catatan dari Admin pada menu Status, lalu unggah ulang berkas perbaikan langsung melalui menu Formulir di aplikasi ini.',
+    },
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final activeHelpdesks = widget.store.helpdesks.where((h) => h.isActive).toList();
+    final waNumber = activeHelpdesks.isNotEmpty ? activeHelpdesks.first.phone : '0812-7000-1111';
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.88,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (_, scrollController) => Container(
+        constraints: const BoxConstraints(maxWidth: 430),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: Column(
+          children: [
+            // Drag Handle
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(top: 12, bottom: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+
+            Expanded(
+              child: ListView(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                 children: [
-                  const Text(
-                    'Pusat Bantuan & Info',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF161A30),
+                  // Header
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                CircleAvatar(radius: 4, backgroundColor: Color(0xFF0052CC)),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Pusat Bantuan & Info',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: 3),
+                            Text(
+                              'Layanan informasi pendaftaran & tanya jawab calon mahasiswa',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: () => Navigator.pop(context),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF1F5F9),
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.close, size: 16, color: Color(0xFF64748B)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Hero Card: Butuh Bantuan Panitia PMB?
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFF2F7FF), Color(0xFFEBF3FF)],
+                      ),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFD7E6FF)),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFDCE9FF)),
+                              ),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.headset_mic_outlined,
+                                size: 20,
+                                color: Color(0xFF0052CC),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Butuh Bantuan Panitia PMB?',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Tim admisi siap membantu kendala teknis dan administrasi Anda.',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: Color(0xFF475569),
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                  SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      CircleAvatar(radius: 3.5, backgroundColor: Color(0xFF10B981)),
+                                      SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text.rich(
+                                          TextSpan(
+                                            text: 'Layanan aktif: ',
+                                            style: TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                                            children: [
+                                              TextSpan(
+                                                text: 'Senin - Jumat (08.00 - 17.00 WIB)',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF0F172A),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Membuka WhatsApp Helpdesk PMB ($waNumber)...'),
+                                  backgroundColor: const Color(0xFF16C45A),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.chat_bubble_outline, size: 17),
+                            label: const Text(
+                              'Chat Helpdesk WhatsApp',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF16C45A),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              elevation: 1,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(height: 16),
+
+                  // FAQ Section Header
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.help_outline, size: 15, color: Color(0xFF0052CC)),
+                          SizedBox(width: 6),
+                          Text(
+                            'PERTANYAAN UMUM (FAQ)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                              color: Color(0xFF475569),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          '4 Info',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+
+                  // 4 FAQ Accordion Cards
+                  ...List.generate(_faqItems.length, (idx) {
+                    final item = _faqItems[idx];
+                    final isOpen = _expandedIndices.contains(idx);
+                    final preview = item['preview'] ?? '';
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isOpen ? const Color(0xFF2563EB) : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          InkWell(
+                            onTap: () {
+                              setState(() {
+                                if (isOpen) {
+                                  _expandedIndices.remove(idx);
+                                } else {
+                                  _expandedIndices.add(idx);
+                                }
+                              });
+                            },
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item['q']!,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: isOpen
+                                              ? const Color(0xFF0052CC)
+                                              : const Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                      if (!isOpen && preview.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          preview,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  isOpen ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                                  size: 18,
+                                  color: isOpen
+                                      ? const Color(0xFF0052CC)
+                                      : const Color(0xFF64748B),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (isOpen) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFF),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFE6EEFA)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item['a']!,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: Color(0xFF475569),
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                  if (item['hasPortalBtn'] == 'true') ...[
+                                    const SizedBox(height: 10),
+                                    OutlinedButton.icon(
+                                      onPressed: () => Navigator.pop(context),
+                                      icon: const Icon(Icons.open_in_new, size: 13),
+                                      label: const Text(
+                                        'Buka Portal Web Resmi',
+                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: const Color(0xFF0052CC),
+                                        backgroundColor: Colors.white,
+                                        side: const BorderSide(color: Color(0xFFC8DCFF)),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  }),
+
+                  // Sekretariat Panitia PMB Polibatam Card
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFD1FAE5),
-                      borderRadius: BorderRadius.circular(999),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
-                    child: const Text(
-                      'Layanan Terpadu',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF047857),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(radius: 3.5, backgroundColor: Color(0xFF0052CC)),
+                            SizedBox(width: 8),
+                            Text(
+                              'Sekretariat Panitia PMB Polibatam',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 10),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF0052CC)),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Gedung Utama Lt. 1 Politeknik Negeri Batam',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Jl. Ahmad Yani, Batam Centre, Kota Batam, Kepulauan Riau',
+                                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(Icons.mail_outline, size: 16, color: Color(0xFF0052CC)),
+                            SizedBox(width: 8),
+                            Text(
+                              'pmb@polibatam.ac.id',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF0052CC),
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(Icons.phone_outlined, size: 16, color: Color(0xFF0052CC)),
+                            SizedBox(width: 8),
+                            Text.rich(
+                              TextSpan(
+                                text: '(0778) 469858 ',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0F172A),
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: 'ext. 1017',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w400,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Bottom Close Button: Mengerti & Tutup Bantuan
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFF1F5F9),
+                        foregroundColor: const Color(0xFF0F172A),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text(
+                        'Mengerti & Tutup Bantuan',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                       ),
                     ),
                   ),
                 ],
               ),
-              InkWell(
-                onTap: () => Navigator.pop(ctx),
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF1F5F9),
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.close, size: 16, color: Color(0xFF475569)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Hubungi kontak resmi Helpdesk PMB Microcredential Polibatam di bawah ini jika mengalami kendala login atau pendaftaran:',
-            style: TextStyle(fontSize: 12.5, color: Color(0xFF475569), height: 1.4),
-          ),
-          const SizedBox(height: 14),
-          if (activeHelpdesks.isEmpty)
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Modal Kebijakan Privasi Data (Single Source of Truth — dipakai ulang di Profil & Registrasi)
+void showPmbPrivacyPolicyModal(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => const _PmbPrivacyPolicySheet(),
+  );
+}
+
+class _PmbPrivacyPolicySheet extends StatelessWidget {
+  const _PmbPrivacyPolicySheet();
+
+  static const List<Map<String, String>> _sections = [
+    {
+      'badge': '01',
+      'title': 'Data Pribadi yang Dikumpulkan',
+      'body':
+          'Sistem hanya mengumpulkan data yang dibutuhkan untuk seleksi PMB Microcredential Polibatam: alamat email aktif, biodata diri (NIK, nama lengkap, TTL, alamat, asal sekolah), berkas persyaratan (KTP, KK, Ijazah/SKL), serta bukti transfer biaya pendaftaran Bank BNI.',
+    },
+    {
+      'badge': '02',
+      'title': 'Keamanan & Enkripsi Arsip',
+      'body':
+          'Kata sandi akun disimpan menggunakan hashing satu arah (bcrypt), data NIK dilindungi pada kolom terenkripsi, dan seluruh aktivitas verifikasi tercatat secara otomatis di log audit sistem (audit logs) untuk mencegah penyalahgunaan.',
+    },
+    {
+      'badge': '03',
+      'title': 'Pembatasan Hak Akses (RBAC)',
+      'body':
+          'Data Anda hanya dapat diakses oleh petugas resmi Polibatam sesuai perannya: Admin Akademik untuk verifikasi berkas, Staf Keuangan untuk validasi bukti pembayaran, serta Super Admin untuk tata kelola sistem. Pendaftar lain tidak dapat melihat data Anda.',
+    },
+    {
+      'badge': '04',
+      'title': 'Penggunaan & Hak Pendaftar',
+      'body':
+          'Arsip pendaftar digunakan semata-mata untuk proses penerimaan mahasiswa baru Politeknik Negeri Batam dan tidak dibagikan kepada pihak ketiga. Anda berhak memperbarui biodata sebelum penguncian final atau menghubungi Helpdesk PMB terkait koreksi data.',
+    },
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.of(context).size.height * 0.88;
+
+    return Container(
+      constraints: BoxConstraints(maxHeight: maxHeight, maxWidth: 440),
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
             Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
+              width: 40,
+              height: 4,
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                color: const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(999),
               ),
-              child: const Text(
-                'Kontak Helpdesk PMB: adm.micro@polibatam.ac.id / (0778) 469858',
-                style: TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+            ),
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF0052CC),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'Kebijakan Privasi Data',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Perlindungan & keamanan arsip calon mahasiswa Politeknik Negeri Batam',
+                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () => Navigator.pop(context),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF1F5F9),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.close, size: 17, color: Color(0xFF64748B)),
+                    ),
+                  ),
+                ],
               ),
-            )
-          else
-            ...activeHelpdesks.map(
-              (cp) => Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
+            ),
+            const SizedBox(height: 14),
+            Flexible(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                shrinkWrap: true,
+                children: [
+                  // Info Banner
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFF2F7FF), Color(0xFFEBF3FF)],
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFD7E6FF)),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.verified_user_outlined, size: 22, color: Color(0xFF0052CC)),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Seluruh data pendaftar dikelola sesuai standar keamanan informasi Politeknik Negeri Batam dan prinsip Perlindungan Data Pribadi (UU PDP).',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              height: 1.45,
+                              color: Color(0xFF334155),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // 4 Policy Sections (rendered from single const list)
+                  ..._sections.map(
+                    (sec) => Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE8F0FE),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  sec['badge']!,
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF003BA5),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  sec['title']!,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
                           Text(
-                            cp.name,
+                            sec['body']!,
                             style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF161A30),
+                              fontSize: 11.5,
+                              height: 1.5,
+                              color: Color(0xFF475569),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'WA: ${cp.phone}',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                          ),
-                          Text(
-                            'Email: ${cp.email}',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    InkWell(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Membuka WhatsApp Helpdesk ${cp.phone}...'),
-                            backgroundColor: const Color(0xFF10B981),
-                          ),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Text(
-                          'Chat WA',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
+                  ),
+                  const SizedBox(height: 6),
+
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0052CC),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text(
+                        'Saya Mengerti',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => Navigator.pop(ctx),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0052CC),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                elevation: 0,
-              ),
-              child: const Text(
-                'Tutup Pusat Bantuan',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
