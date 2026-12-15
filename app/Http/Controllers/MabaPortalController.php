@@ -13,6 +13,8 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 
 class MabaPortalController extends Controller
@@ -165,16 +167,19 @@ class MabaPortalController extends Controller
         $docType = (string) $validated['doc_type'];
         $file = $request->file('document_file');
 
-        $uploadDir = public_path('uploads/dokumen');
-        if (! is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+        $filename = $docType . '_reg' . $registration->registration_id . '_' . Str::random(12) . '.' . $file->getClientOriginalExtension();
+        $relativePath = 'dokumen/' . $filename;
+
+        try {
+            $stored = Storage::disk('s3')->putFileAs('dokumen', $file, $filename);
+            if ($stored === false) {
+                throw new \RuntimeException('Upload ke Cloud Storage gagal.');
+            }
+            $relativePath = $stored;
+        } catch (Throwable $e) {
+            report($e);
+            Storage::disk('local')->putFileAs('dokumen', $file, $filename);
         }
-
-        $safeSlug = preg_replace('/[^a-z0-9]+/i', '_', strtolower($registration->full_name)) ?: 'maba';
-        $filename = $docType . '_' . $safeSlug . '_' . time() . '.' . $file->getClientOriginalExtension();
-        $file->move($uploadDir, $filename);
-
-        $relativePath = 'uploads/dokumen/' . $filename;
 
         Document::query()->updateOrCreate(
             [
@@ -257,16 +262,19 @@ class MabaPortalController extends Controller
         }
 
         $file = $request->file('proof_file');
-        $uploadDir = public_path('uploads/bukti_bayar');
-        if (! is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+        $filename = 'bni_reg' . $registration->registration_id . '_' . Str::random(12) . '.' . $file->getClientOriginalExtension();
+        $relativePath = 'bukti_bayar/' . $filename;
+
+        try {
+            $stored = Storage::disk('s3')->putFileAs('bukti_bayar', $file, $filename);
+            if ($stored === false) {
+                throw new \RuntimeException('Upload bukti bayar ke Cloud Storage gagal.');
+            }
+            $relativePath = $stored;
+        } catch (Throwable $e) {
+            report($e);
+            Storage::disk('local')->putFileAs('bukti_bayar', $file, $filename);
         }
-
-        $safeSlug = preg_replace('/[^a-z0-9]+/i', '_', strtolower($registration->full_name)) ?: 'maba';
-        $filename = 'ss_bni_' . $safeSlug . '_' . time() . '.' . $file->getClientOriginalExtension();
-        $file->move($uploadDir, $filename);
-
-        $relativePath = 'uploads/bukti_bayar/' . $filename;
 
         Payment::query()->updateOrCreate(
             ['registration_id' => $registration->registration_id],

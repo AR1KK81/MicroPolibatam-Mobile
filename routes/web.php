@@ -7,6 +7,7 @@ use App\Http\Controllers\KeuanganPortalController;
 use App\Http\Controllers\MabaPortalController;
 use App\Http\Controllers\PasswordResetOtpController;
 use App\Http\Controllers\RegisterMabaController;
+use App\Http\Controllers\SecureFileController;
 use App\Http\Controllers\SuperAdminPortalController;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -30,6 +31,28 @@ Route::prefix('api/pmb')->middleware('flutter.cors')->group(function (): void {
     Route::post('/register/verify', [PmbApiController::class, 'verifyRegisterOtp'])->name('api.pmb.register.verify');
     Route::post('/forgot-password/send-otp', [PmbApiController::class, 'sendForgotOtp'])->name('api.pmb.forgot.send-otp');
     Route::post('/forgot-password/reset', [PmbApiController::class, 'resetForgotPassword'])->name('api.pmb.forgot.reset');
+    Route::post('/account/change-password', [PmbApiController::class, 'changePassword'])->name('api.pmb.account.change-password');
+
+    // Maba endpoints
+    Route::post('/maba/biodata', [PmbApiController::class, 'saveMabaBiodata'])->name('api.pmb.maba.biodata');
+    Route::post('/maba/document', [PmbApiController::class, 'uploadMabaDocument'])->name('api.pmb.maba.document');
+    Route::post('/maba/payment', [PmbApiController::class, 'uploadMabaPayment'])->name('api.pmb.maba.payment');
+
+    // Admin Akademik endpoints
+    Route::post('/admin/verify-registration', [PmbApiController::class, 'verifyRegistration'])->name('api.pmb.admin.verify');
+
+    // Staf Keuangan endpoints
+    Route::post('/keuangan/verify-payment', [PmbApiController::class, 'verifyPayment'])->name('api.pmb.keuangan.verify');
+
+    // Super Admin CRUD endpoints
+    Route::post('/super-admin/helpdesk', [PmbApiController::class, 'saveHelpdesk'])->name('api.pmb.super-admin.helpdesk.save');
+    Route::post('/super-admin/helpdesk/delete', [PmbApiController::class, 'deleteHelpdesk'])->name('api.pmb.super-admin.helpdesk.delete');
+    Route::post('/super-admin/rekening', [PmbApiController::class, 'saveRekening'])->name('api.pmb.super-admin.rekening.save');
+    Route::post('/super-admin/rekening/delete', [PmbApiController::class, 'deleteRekening'])->name('api.pmb.super-admin.rekening.delete');
+    Route::post('/super-admin/track', [PmbApiController::class, 'saveTrack'])->name('api.pmb.super-admin.track.save');
+    Route::post('/super-admin/track/delete', [PmbApiController::class, 'deleteTrack'])->name('api.pmb.super-admin.track.delete');
+    Route::post('/super-admin/user', [PmbApiController::class, 'saveUser'])->name('api.pmb.super-admin.user.save');
+    Route::post('/super-admin/user/delete', [PmbApiController::class, 'deleteUser'])->name('api.pmb.super-admin.user.delete');
 });
 
 Route::middleware('guest')->group(function (): void {
@@ -52,6 +75,8 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::post('/account/change-password', [AuthController::class, 'changePassword'])->name('account.password.update');
+    Route::get('/secure-files/document/{documentId}', [SecureFileController::class, 'viewDocument'])->name('secure.document');
+    Route::get('/secure-files/payment/{paymentId}', [SecureFileController::class, 'viewPayment'])->name('secure.payment');
 });
 
 /*

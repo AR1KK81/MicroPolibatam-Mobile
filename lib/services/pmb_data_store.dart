@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 class UserAccount {
   final int userId;
@@ -219,8 +221,10 @@ class AuditLogItem {
 
 class PmbDataStore extends ChangeNotifier {
   static final PmbDataStore instance = PmbDataStore._internal();
+  static const String apiBaseUrl = 'http://127.0.0.1:8000/api/pmb';
 
   UserAccount? currentUser;
+  bool isSyncedWithMySql = false;
 
   final List<UserAccount> users = [];
   final List<TrackItem> tracks = [];
@@ -233,6 +237,208 @@ class PmbDataStore extends ChangeNotifier {
 
   PmbDataStore._internal() {
     _seedInitialDatabase();
+    syncFromServer();
+  }
+
+  /// Sinkronisasi penuh 8 tabel MySQL dari Laravel API (`GET /api/pmb/bootstrap`)
+  Future<void> syncFromServer() async {
+    try {
+      final response = await http
+          .get(Uri.parse('$apiBaseUrl/bootstrap'), headers: {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 6));
+
+      if (response.statusCode != 200) return;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['status'] != 'ok') return;
+
+      final activeEmail = currentUser?.email.toLowerCase();
+      final activePassword = currentUser?.password ?? '';
+
+      // 1. Users
+      final apiUsers = (data['users'] as List<dynamic>? ?? []);
+      if (apiUsers.isNotEmpty) {
+        final prevPasswords = {for (final u in users) u.email.toLowerCase(): u.password};
+        users
+          ..clear()
+          ..addAll(apiUsers.map((raw) {
+            final m = raw as Map<String, dynamic>;
+            final email = (m['email'] ?? '').toString();
+            return UserAccount(
+              userId: (m['user_id'] as num?)?.toInt() ?? 0,
+              name: (m['name'] ?? email).toString(),
+              email: email,
+              password: prevPasswords[email.toLowerCase()] ?? 'password123',
+              role: (m['role'] ?? 'maba').toString(),
+              isVerified: m['is_verified'] == true || m['is_verified'] == 1,
+            );
+          }));
+      }
+
+      // 2. Tracks
+      final apiTracks = (data['tracks'] as List<dynamic>? ?? []);
+      if (apiTracks.isNotEmpty) {
+        tracks
+          ..clear()
+          ..addAll(apiTracks.map((raw) {
+            final m = raw as Map<String, dynamic>;
+            return TrackItem(
+              trackId: (m['track_id'] as num?)?.toInt() ?? 1,
+              departmentName: (m['department_name'] ?? 'Teknik Informatika').toString(),
+              studyProgramName: (m['study_program_name'] ?? 'TRPL').toString(),
+              trackName: (m['track_name'] ?? 'Microcredential').toString(),
+              quota: 40,
+              isActive: m['is_active'] == true || m['is_active'] == 1,
+            );
+          }));
+      }
+
+      // 3. Rekening
+      final apiRekenings = (data['rekenings'] as List<dynamic>? ?? []);
+      if (apiRekenings.isNotEmpty) {
+        rekenings
+          ..clear()
+          ..addAll(apiRekenings.map((raw) {
+            final m = raw as Map<String, dynamic>;
+            return RekeningItem(
+              rekeningId: (m['rekening_id'] as num?)?.toInt() ?? 1,
+              bankName: (m['bank_name'] ?? 'BNI').toString(),
+              accountNumber: (m['account_number'] ?? '').toString(),
+              accountName: (m['account_name'] ?? 'Politeknik Negeri Batam').toString(),
+              nominalBiaya: (m['nominal_biaya'] as num?)?.toDouble() ?? 200000,
+              prefixVa: '8008',
+              isMain: m['is_main'] == true || m['is_main'] == 1,
+              isActive: m['is_active'] == true || m['is_active'] == 1,
+            );
+          }));
+      }
+
+      // 4. Helpdesk (contact_persons)
+      final apiHelpdesks = (data['contact_persons'] as List<dynamic>? ?? []);
+      helpdesks
+        ..clear()
+        ..addAll(apiHelpdesks.map((raw) {
+          final m = raw as Map<String, dynamic>;
+          return HelpdeskItem(
+            cpId: (m['cp_id'] as num?)?.toInt() ?? 1,
+            name: (m['name'] ?? 'Helpdesk PMB').toString(),
+            category: (m['role_label'] ?? 'Umum').toString(),
+            phone: (m['phone'] ?? '').toString(),
+            email: (m['email'] ?? '').toString(),
+            isActive: m['is_active'] == true || m['is_active'] == 1,
+          );
+        }));
+
+      // 5. Registrations
+      final apiRegs = (data['registrations'] as List<dynamic>? ?? []);
+      registrations
+        ..clear()
+        ..addAll(apiRegs.map((raw) {
+          final m = raw as Map<String, dynamic>;
+          return RegistrationItem(
+            registrationId: (m['registration_id'] as num?)?.toInt() ?? 1,
+            userId: (m['user_id'] as num?)?.toInt() ?? 0,
+            trackId: (m['track_id'] as num?)?.toInt() ?? (tracks.isNotEmpty ? tracks.first.trackId : 1),
+            nik: (m['nik'] ?? '').toString(),
+            fullName: (m['full_name'] ?? 'Calon Mahasiswa').toString(),
+            birthPlace: (m['birth_place'] ?? 'Batam').toString(),
+            birthDate: (m['birth_date'] ?? '12/05/2006').toString(),
+            originSchool: (m['origin_school'] ?? '').toString(),
+            address: (m['address'] ?? '').toString(),
+            status: (m['status'] ?? 'menunggu_verifikasi').toString(),
+            adminVerificationNotes: m['admin_verification_notes']?.toString(),
+            updatedAt: (m['updated_at'] ?? 'Baru saja').toString(),
+          );
+        }));
+
+      // 6. Documents
+      final apiDocs = (data['documents'] as List<dynamic>? ?? []);
+      documents
+        ..clear()
+        ..addAll(apiDocs.map((raw) {
+          final m = raw as Map<String, dynamic>;
+          return DocumentItem(
+            documentId: (m['document_id'] as num?)?.toInt() ?? 1,
+            registrationId: (m['registration_id'] as num?)?.toInt() ?? 0,
+            docType: (m['doc_type'] ?? 'ktp').toString(),
+            fileName: (m['file_path'] ?? '').toString(),
+            uploadedDate: (m['uploaded_at'] ?? 'Baru saja').toString(),
+            statusVerifikasi: (m['status_verifikasi_admin'] ?? 'menunggu').toString(),
+            adminRevisionNotes: m['admin_revision_notes']?.toString(),
+          );
+        }));
+
+      // 7. Payments
+      final apiPayments = (data['payments'] as List<dynamic>? ?? []);
+      payments
+        ..clear()
+        ..addAll(apiPayments.map((raw) {
+          final m = raw as Map<String, dynamic>;
+          return PaymentItem(
+            paymentId: (m['payment_id'] as num?)?.toInt() ?? 1,
+            registrationId: (m['registration_id'] as num?)?.toInt() ?? 0,
+            rekeningId: (m['rekening_id'] as num?)?.toInt() ?? 1,
+            amount: (m['amount'] as num?)?.toDouble() ?? 200000,
+            proofFileName: (m['proof_file_path'] ?? '').toString(),
+            statusPembayaran: (m['status_pembayaran'] ?? 'menunggu').toString(),
+            financeNotes: m['finance_notes']?.toString(),
+            paymentDate: (m['payment_date'] ?? 'Baru saja').toString(),
+          );
+        }));
+
+      // 8. Audit Logs
+      final apiAudits = (data['audit_logs'] as List<dynamic>? ?? []);
+      auditLogs
+        ..clear()
+        ..addAll(apiAudits.map((raw) {
+          final m = raw as Map<String, dynamic>;
+          return AuditLogItem(
+            auditId: (m['audit_id'] as num?)?.toInt() ?? 1,
+            actor: (m['actor'] ?? 'system').toString(),
+            action: (m['action'] ?? '').toString(),
+            object: (m['object'] ?? '').toString(),
+            result: (m['result'] ?? '').toString(),
+            timestamp: (m['timestamp'] ?? 'Baru saja').toString(),
+          );
+        }));
+
+      // Pertahankan sesi user yang sedang login setelah sinkronisasi
+      if (activeEmail != null) {
+        final matched = users.where((u) => u.email.toLowerCase() == activeEmail).toList();
+        if (matched.isNotEmpty) {
+          if (activePassword.isNotEmpty) {
+            matched.first.password = activePassword;
+          }
+          currentUser = matched.first;
+        }
+      }
+
+      isSyncedWithMySql = true;
+      notifyListeners();
+    } catch (_) {
+      // Tetap gunakan cache lokal jika server Laravel belum menyala
+    }
+  }
+
+  /// Kirim perubahan ke API Laravel MySQL lalu sinkronkan ulang data terbaru
+  Future<void> _postAndSync(String path, Map<String, dynamic> payload) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$apiBaseUrl$path'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 8));
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await syncFromServer();
+      }
+    } catch (_) {
+      // Abaikan diam-diam jika offline; UI tetap responsif dengan state lokal
+    }
   }
 
   void _seedInitialDatabase() {
@@ -611,6 +817,7 @@ class PmbDataStore extends ChangeNotifier {
     }
     recordAudit(cleanEmail, 'LOGIN', 'Portal Auth', 'Berhasil masuk sebagai $role');
     notifyListeners();
+    syncFromServer();
   }
 
   void logout() {
@@ -693,6 +900,11 @@ class PmbDataStore extends ChangeNotifier {
     currentUser!.password = newPassword;
     recordAudit(currentUser!.email, 'CHANGE_PASSWORD', 'Profil Akun', 'Berhasil memperbarui kata sandi akun');
     notifyListeners();
+    _postAndSync('/account/change-password', {
+      'user_id': currentUser!.userId,
+      'current_password': currentPassword,
+      'new_password': newPassword,
+    });
     return null;
   }
 
@@ -764,6 +976,16 @@ class PmbDataStore extends ChangeNotifier {
     currentUser?.name = fullName;
     recordAudit(currentUser?.email ?? 'maba', 'SAVE_BIODATA', reg.regCode, 'Menyimpan biodata peserta Maba');
     notifyListeners();
+    _postAndSync('/maba/biodata', {
+      'user_id': currentUser?.userId ?? reg.userId,
+      'full_name': fullName,
+      'nik': nik,
+      'birth_place': birthPlace,
+      'birth_date': birthDate,
+      'origin_school': originSchool,
+      'address': address,
+      'track_id': trackId,
+    });
   }
 
   void uploadMabaDocument(String docType, String fileName) {
@@ -789,6 +1011,11 @@ class PmbDataStore extends ChangeNotifier {
     }
     recordAudit(currentUser?.email ?? 'maba', 'UPLOAD_DOKUMEN', '${docType.toUpperCase()} (${reg.regCode})', 'Unggah berkas $fileName');
     notifyListeners();
+    _postAndSync('/maba/document', {
+      'user_id': currentUser?.userId ?? reg.userId,
+      'doc_type': docType,
+      'file_name': fileName,
+    });
   }
 
   void uploadMabaPayment(String fileName) {
@@ -815,6 +1042,10 @@ class PmbDataStore extends ChangeNotifier {
     }
     recordAudit(currentUser?.email ?? 'maba', 'UPLOAD_BUKTI_BNI', reg.regCode, 'Unggah struk transfer BNI: $fileName');
     notifyListeners();
+    _postAndSync('/maba/payment', {
+      'user_id': currentUser?.userId ?? reg.userId,
+      'file_name': fileName,
+    });
   }
 
   // ================= ACTIONS FOR ADMIN AKADEMIK =================
@@ -849,6 +1080,13 @@ class PmbDataStore extends ChangeNotifier {
       recordAudit(currentUser?.email ?? 'admin', 'REVISI_BERKAS', reg.regCode, 'Kirim catatan revisi: $revisionNotes');
     }
     notifyListeners();
+    _postAndSync('/admin/verify-registration', {
+      'registration_id': registrationId,
+      'approve_all': approveAll,
+      'per_doc_status': {for (final e in perDocStatus.entries) e.key.toString(): e.value},
+      'revision_notes': revisionNotes,
+      'actor_email': currentUser?.email ?? 'admin.akademik@polibatam.ac.id',
+    });
   }
 
   // ================= ACTIONS FOR STAF KEUANGAN =================
@@ -872,6 +1110,12 @@ class PmbDataStore extends ChangeNotifier {
       recordAudit(currentUser?.email ?? 'keuangan', 'TOLAK_PEMBAYARAN', reg?.regCode ?? 'PAY-$paymentId', 'Pembayaran bermasalah: $financeNotes');
     }
     notifyListeners();
+    _postAndSync('/keuangan/verify-payment', {
+      'payment_id': paymentId,
+      'is_lunas': isLunas,
+      'finance_notes': financeNotes,
+      'actor_email': currentUser?.email ?? 'staf.keuangan@polibatam.ac.id',
+    });
   }
 
   // ================= ACTIONS FOR SUPER ADMIN =================
@@ -912,11 +1156,24 @@ class PmbDataStore extends ChangeNotifier {
       recordAudit(currentUser?.email ?? 'super_admin', 'CREATE_HELPDESK', name, 'Menambah layanan helpdesk baru');
     }
     notifyListeners();
+    _postAndSync('/super-admin/helpdesk', {
+      'cp_id': cpId,
+      'name': name,
+      'category': category,
+      'phone': phone,
+      'email': email,
+      'is_active': isActive,
+      'actor_email': currentUser?.email ?? 'superadmin.mc@polibatam.ac.id',
+    });
   }
 
   void deleteHelpdesk(int cpId) {
     helpdesks.removeWhere((h) => h.cpId == cpId);
     notifyListeners();
+    _postAndSync('/super-admin/helpdesk/delete', {
+      'cp_id': cpId,
+      'actor_email': currentUser?.email ?? 'superadmin.mc@polibatam.ac.id',
+    });
   }
 
   void saveRekening({
@@ -955,12 +1212,24 @@ class PmbDataStore extends ChangeNotifier {
       );
     }
     notifyListeners();
+    _postAndSync('/super-admin/rekening', {
+      'rekening_id': rekeningId,
+      'bank_name': bankName,
+      'account_number': accountNumber,
+      'account_name': accountName,
+      'is_active': true,
+      'actor_email': currentUser?.email ?? 'superadmin.mc@polibatam.ac.id',
+    });
   }
 
   void deleteRekening(int rekeningId) {
     if (rekenings.length <= 1) return;
     rekenings.removeWhere((r) => r.rekeningId == rekeningId);
     notifyListeners();
+    _postAndSync('/super-admin/rekening/delete', {
+      'rekening_id': rekeningId,
+      'actor_email': currentUser?.email ?? 'superadmin.mc@polibatam.ac.id',
+    });
   }
 
   void saveTrack({
@@ -992,11 +1261,23 @@ class PmbDataStore extends ChangeNotifier {
       );
     }
     notifyListeners();
+    _postAndSync('/super-admin/track', {
+      'track_id': trackId,
+      'department_name': departmentName,
+      'study_program_name': studyProgramName,
+      'track_name': trackName,
+      'is_active': isActive,
+      'actor_email': currentUser?.email ?? 'superadmin.mc@polibatam.ac.id',
+    });
   }
 
   void deleteTrack(int trackId) {
     tracks.removeWhere((t) => t.trackId == trackId);
     notifyListeners();
+    _postAndSync('/super-admin/track/delete', {
+      'track_id': trackId,
+      'actor_email': currentUser?.email ?? 'superadmin.mc@polibatam.ac.id',
+    });
   }
 
   void saveUserAccount({
@@ -1033,12 +1314,25 @@ class PmbDataStore extends ChangeNotifier {
       );
     }
     notifyListeners();
+    _postAndSync('/super-admin/user', {
+      'user_id': userId,
+      'name': name,
+      'email': email.trim().toLowerCase(),
+      'role': role,
+      'is_verified': isVerified,
+      'new_password': newPassword ?? '',
+      'actor_email': currentUser?.email ?? 'superadmin.mc@polibatam.ac.id',
+    });
   }
 
   void deleteUserAccount(int userId) {
     if (currentUser?.userId == userId) return;
     users.removeWhere((u) => u.userId == userId);
     notifyListeners();
+    _postAndSync('/super-admin/user/delete', {
+      'user_id': userId,
+      'actor_email': currentUser?.email ?? 'superadmin.mc@polibatam.ac.id',
+    });
   }
 
   void recordAudit(String actor, String action, String object, String result) {

@@ -101,7 +101,26 @@ class _MicroPolibatamAppState extends State<MicroPolibatamApp> {
           secondary: const Color(0xFF003BA5),
           surface: Colors.white,
         ),
-        fontFamily: 'Segoe UI',
+        fontFamily: 'Plus Jakarta Sans',
+        fontFamilyFallback: const ['Inter', 'Segoe UI', 'sans-serif'],
+        dividerTheme: const DividerThemeData(
+          color: Color(0xFFF1F5F9),
+          thickness: 1,
+          space: 1,
+        ),
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          elevation: 4,
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: Color(0xFFECEEF8)),
+          ),
+        ),
       ),
       home: homeScreen,
     );

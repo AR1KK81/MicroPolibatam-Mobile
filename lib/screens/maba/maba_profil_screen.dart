@@ -50,11 +50,11 @@ class MabaProfilScreen extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Pengumuman',
+                    'Profil Akun',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF003BA5),
+                      color: Color(0xFF161A30),
                     ),
                   ),
                 ],
@@ -136,21 +136,39 @@ class MabaProfilScreen extends StatelessWidget {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(color: const Color(0xFFECEEF8)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+                        blurRadius: 20,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
                     children: [
                       Container(
                         width: 80,
                         height: 80,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF003BA5),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF0052CC), Color(0xFF003BA5)],
+                          ),
                           shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0052CC).withValues(alpha: 0.25),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
                         ),
                         alignment: Alignment.center,
                         child: Text(
                           reg.initials,
                           style: const TextStyle(
-                            fontSize: 24,
+                            fontSize: 25,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
@@ -215,13 +233,20 @@ class MabaProfilScreen extends StatelessWidget {
                         color: Color(0xFF64748B),
                       ),
                     ),
-                    Text(
-                      '✓ Tervalidasi Dukcapil',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0052CC),
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.verified_outlined, size: 13, color: Color(0xFF0052CC)),
+                        SizedBox(width: 4),
+                        Text(
+                          'Tervalidasi Dukcapil',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0052CC),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -231,15 +256,22 @@ class MabaProfilScreen extends StatelessWidget {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: const Color(0xFFECEEF8)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.025),
+                        blurRadius: 14,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
                   child: Column(
                     children: [
-                      _buildInfoRow('🪪', 'NIK', reg.nik),
-                      const Divider(color: Color(0xFFF4F2FF), height: 1),
-                      _buildInfoRow('✉️', 'Email Terdaftar', user.email),
-                      const Divider(color: Color(0xFFF4F2FF), height: 1),
-                      _buildInfoRow('🎓', 'Jalur Masuk', 'Microcredential 2026'),
-                      const Divider(color: Color(0xFFF4F2FF), height: 1),
+                      _buildInfoRow(Icons.badge_outlined, 'NIK', reg.nik),
+                      const Divider(color: Color(0xFFF1F5F9), height: 1),
+                      _buildInfoRow(Icons.mail_outline_rounded, 'Email Terdaftar', user.email),
+                      const Divider(color: Color(0xFFF1F5F9), height: 1),
+                      _buildInfoRow(Icons.school_outlined, 'Jalur Masuk', 'Microcredential 2026'),
+                      const Divider(color: Color(0xFFF1F5F9), height: 1),
                       Padding(
                         padding: const EdgeInsets.all(14),
                         child: Row(
@@ -247,7 +279,11 @@ class MabaProfilScreen extends StatelessWidget {
                           children: [
                             const Row(
                               children: [
-                                Text('🛡️', style: TextStyle(fontSize: 16)),
+                                Icon(
+                                  Icons.verified_user_outlined,
+                                  size: 18,
+                                  color: Color(0xFF0052CC),
+                                ),
                                 SizedBox(width: 10),
                                 Text(
                                   'Status Portal',
@@ -289,79 +325,97 @@ class MabaProfilScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Material(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(
+                Container(
+                  decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    side: const BorderSide(color: Color(0xFFECEEF8)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.025),
+                        blurRadius: 14,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
-                  child: InkWell(
-                    onTap: () => showPmbPrivacyPolicyModal(context),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEBF2FF),
-                                  borderRadius: BorderRadius.circular(12),
+                  child: Material(
+                    color: Colors.white,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: const BorderSide(color: Color(0xFFECEEF8)),
+                    ),
+                    child: InkWell(
+                      onTap: () => showPmbPrivacyPolicyModal(context),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEBF2FF),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.lock_outline_rounded,
+                                    size: 19,
+                                    color: Color(0xFF0052CC),
+                                  ),
                                 ),
-                                alignment: Alignment.center,
-                                child: const Text('🔒', style: TextStyle(fontSize: 16)),
-                              ),
-                              const SizedBox(width: 12),
-                              const Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Kebijakan Privasi Data',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF161A30),
+                                const SizedBox(width: 12),
+                                const Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Kebijakan Privasi Data',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF161A30),
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    'Keamanan arsip pendaftar Polibatam',
-                                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            size: 22,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ],
+                                    Text(
+                                      'Keamanan arsip pendaftar Polibatam',
+                                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 22,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 20),
 
-                // Logout Button (`→ Keluar dari Akun`)
+                // Logout Button
                 SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton(
+                  child: ElevatedButton.icon(
                     onPressed: store.logout,
+                    icon: const Icon(Icons.logout_rounded, size: 18),
+                    label: const Text(
+                      'Keluar dari Akun',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFFFDAD6),
                       foregroundColor: const Color(0xFF93000A),
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                    child: const Text(
-                      '→ Keluar dari Akun',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
@@ -381,7 +435,7 @@ class MabaProfilScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(String emoji, String label, String value) {
+  Widget _buildInfoRow(IconData icon, String label, String value) {
     return Padding(
       padding: const EdgeInsets.all(14),
       child: Row(
@@ -389,17 +443,21 @@ class MabaProfilScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 16)),
+              Icon(icon, size: 18, color: const Color(0xFF0052CC)),
               const SizedBox(width: 10),
               Text(label, style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B))),
             ],
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF161A30),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF161A30),
+              ),
             ),
           ),
         ],
