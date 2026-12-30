@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/pmb_data_store.dart';
+import '../../widgets/pmb_widgets.dart';
 
 /// ============================================================================
 /// BAGIAN 3B: HALAMAN DETAIL VERIFIKASI PEMBAYARAN BNI (USER STAF KEUANGAN)
@@ -391,41 +392,78 @@ class _KeuanganVerifikasiBayarScreenState extends State<KeuanganVerifikasiBayarS
                             ],
                           ),
                           const SizedBox(height: 12),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF4F2FF),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: const Color(0xFFBFD4FF)),
+                          InkWell(
+                            onTap: () => showPmbFilePreviewModal(
+                              context,
+                              widget.store,
+                              kind: 'payment',
+                              id: payment.paymentId,
+                              title: 'Bukti Transfer BNI',
                             ),
-                            child: Column(
-                              children: [
-                                Container(
-                                  width: 48,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFDCE9FF),
-                                    borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(18),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF4F2FF),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: const Color(0xFFBFD4FF)),
+                              ),
+                              child: Column(
+                                children: [
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFDCE9FF),
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: const Icon(
+                                      Icons.receipt_long_rounded,
+                                      size: 24,
+                                      color: Color(0xFF0052CC),
+                                    ),
                                   ),
-                                  alignment: Alignment.center,
-                                  child: const Text('🧾', style: TextStyle(fontSize: 22)),
-                                ),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'Pratinjau Foto Struk Pembayaran',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF161A30),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Pratinjau Foto Struk Pembayaran',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF161A30),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  payment.proofFileName,
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                ),
-                              ],
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    payment.proofFileName,
+                                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0052CC),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.visibility_outlined, size: 15, color: Colors.white),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          'Lihat Foto Struk',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],

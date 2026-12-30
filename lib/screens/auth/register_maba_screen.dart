@@ -38,7 +38,7 @@ class _RegisterMabaScreenState extends State<RegisterMabaScreen> {
   Timer? _resendTimer;
   int _resendSeconds = 0;
 
-  static const String _apiBase = 'http://127.0.0.1:8000/api/pmb';
+  static String get _apiBase => PmbDataStore.apiBaseUrl;
 
   @override
   void dispose() {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/pmb_data_store.dart';
+import '../../services/web_file_picker.dart';
 import 'admin_validasi_berkas_screen.dart';
 
 /// ============================================================================
@@ -391,30 +392,47 @@ class _AdminRiwayatScreenState extends State<AdminRiwayatScreen> {
                   }),
 
                 const SizedBox(height: 6),
-                // Export CSV Button (`⬇ Unduh Rekapitulasi Audit (.CSV)`)
+                // Export CSV Button (`Unduh Rekapitulasi Audit (.CSV)`)
                 SizedBox(
                   width: double.infinity,
-                  child: OutlinedButton(
+                  child: OutlinedButton.icon(
                     onPressed: () {
+                      final rows = <List<String>>[
+                        ['No. Reg', 'Nama Lengkap', 'NIK', 'Jurusan', 'Status Verifikasi', 'Catatan Admin', 'Terakhir Diperbarui'],
+                        ...historyList.map((r) {
+                          final tr = widget.store.getTrackById(r.trackId);
+                          return [
+                            r.regCode,
+                            r.fullName,
+                            r.nik,
+                            tr?.departmentName ?? '-',
+                            r.status,
+                            r.adminVerificationNotes ?? '-',
+                            r.updatedAt,
+                          ];
+                        }),
+                      ];
+                      downloadCsvFile('rekapitulasi_audit_berkas_pmb.csv', rows);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            'Mengunduh rekapitulasi_audit_berkas_pmb.csv (${historyList.length} baris)...',
+                            'Berhasil mengunduh rekapitulasi_audit_berkas_pmb.csv (${historyList.length} data).',
                           ),
-                          backgroundColor: const Color(0xFF003BA5),
+                          backgroundColor: const Color(0xFF059669),
                         ),
                       );
                     },
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text(
+                      'Unduh Rekapitulasi Audit (.CSV)',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
                     style: OutlinedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: const Color(0xFF003BA5),
                       side: const BorderSide(color: Color(0xFFBFD4FF)),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                    child: const Text(
-                      '⬇ Unduh Rekapitulasi Audit (.CSV)',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),

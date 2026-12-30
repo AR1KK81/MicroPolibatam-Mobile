@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/pmb_data_store.dart';
+import '../../services/web_file_picker.dart';
 import '../../widgets/pmb_widgets.dart';
 import 'maba_formulir_screen.dart';
 
@@ -16,6 +17,129 @@ class MabaBerandaScreen extends StatelessWidget {
     required this.store,
     this.onSwitchTab,
   });
+
+  void _downloadRegistrationCard(BuildContext context, RegistrationItem reg, TrackItem? track) {
+    final email = store.currentUser?.email ?? '-';
+    final dept = track?.departmentName ?? 'Teknik Informatika';
+    final trackName = track?.trackName ?? 'Microcredential 2026';
+    final maskedNik = reg.nik.length >= 10
+        ? '${reg.nik.substring(0, 6)}******${reg.nik.substring(reg.nik.length - 4)}'
+        : reg.nik;
+
+    final html = '''
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Kartu Bukti Pendaftaran - ${reg.regCode}</title>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #EEF2FA; padding: 32px; color: #0F172A; }
+  .card { max-width: 560px; margin: 0 auto; background: #fff; border-radius: 20px; overflow: hidden; border: 1px solid #CBD5E1; box-shadow: 0 12px 32px rgba(15,23,42,0.08); }
+  .header { background: linear-gradient(135deg, #0A3D91, #0052CC); color: #fff; padding: 24px 28px; display: flex; justify-content: space-between; align-items: center; }
+  .badge { background: #10B981; color: #fff; font-size: 11px; font-weight: 800; padding: 6px 12px; border-radius: 999px; letter-spacing: 0.5px; }
+  .body { padding: 26px 28px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  td { padding: 9px 0; border-bottom: 1px solid #F1F5F9; font-size: 13.5px; }
+  td.label { color: #64748B; width: 42%; }
+  td.val { font-weight: 700; text-align: right; }
+  .next { margin-top: 18px; background: #F4F7FF; border: 1px solid #D7E6FF; border-radius: 12px; padding: 14px 16px; font-size: 12.5px; color: #334155; }
+  .footer { text-align: center; font-size: 11px; color: #94A3B8; padding: 14px 20px 22px; }
+  @media print { body { background: #fff; padding: 0; } .card { box-shadow: none; } }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div>
+        <div style="font-size:11px;letter-spacing:1px;opacity:.85;font-weight:700;">POLITEKNIK NEGERI BATAM</div>
+        <div style="font-size:20px;font-weight:800;margin-top:4px;">Kartu Bukti Pendaftaran</div>
+        <div style="font-size:12px;opacity:.9;">PMB Jalur Microcredential 2026</div>
+      </div>
+      <div class="badge">TERVERIFIKASI &amp; LUNAS</div>
+    </div>
+    <div class="body">
+      <table>
+        <tr><td class="label">Nomor Registrasi</td><td class="val" style="color:#003BA5;">${reg.regCode}</td></tr>
+        <tr><td class="label">Nama Lengkap</td><td class="val">${reg.fullName}</td></tr>
+        <tr><td class="label">NIK</td><td class="val">$maskedNik</td></tr>
+        <tr><td class="label">Email Terdaftar</td><td class="val">$email</td></tr>
+        <tr><td class="label">Jurusan</td><td class="val">$dept</td></tr>
+        <tr><td class="label">Program / Jalur</td><td class="val">$trackName</td></tr>
+        <tr><td class="label">Status Berkas</td><td class="val" style="color:#059669;">DISETUJUI (VALID)</td></tr>
+        <tr><td class="label">Status Pembayaran</td><td class="val" style="color:#059669;">LUNAS (TERVERIFIKASI)</td></tr>
+      </table>
+      <div class="next">
+        <strong>Langkah Selanjutnya:</strong>
+        <ol style="margin:6px 0 0;padding-left:18px;line-height:1.6;">
+          <li>Simpan kartu ini sebagai bukti resmi registrasi PMB Microcredential Polibatam.</li>
+          <li>Pantau email <strong>$email</strong> untuk informasi jadwal orientasi &amp; pembagian kelas.</li>
+          <li>Tekan <strong>Ctrl + P</strong> untuk mencetak atau menyimpan sebagai PDF.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer">Dicetak dari Aplikasi PMB Microcredential Politeknik Negeri Batam &copy; 2026</div>
+  </div>
+</body>
+</html>
+''';
+
+    downloadHtmlDocument('Kartu_Pendaftaran_${reg.regCode}.html', html);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Kartu_Pendaftaran_${reg.regCode}.html berhasil diunduh! Buka file untuk melihat atau mencetak (Ctrl+P).'),
+        backgroundColor: const Color(0xFF059669),
+      ),
+    );
+  }
+
+  Widget _buildNextStepItem(String number, String title, String subtitle) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE8F0FE),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              number,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0052CC),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF161A30),
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF64748B)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _openFormulir(BuildContext context, {int initialStep = 1}) {
     Navigator.push(
@@ -509,6 +633,192 @@ class MabaBerandaScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
+
+                // Kartu Bukti Pendaftaran Digital & Langkah Selanjutnya (Tampil otomatis saat Berkas ACC + Bayar LUNAS)
+                if (isDocsApproved && isPaymentLunas) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF0A3D91), Color(0xFF0052CC)],
+                      ),
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0052CC).withValues(alpha: 0.25),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const MpLogoWidget(width: 30, height: 16),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Text(
+                                '✓ TERVERIFIKASI & LUNAS',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Kartu Bukti Pendaftaran Digital',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${reg.fullName} • ${reg.regCode}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFDBEAFE),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Jurusan', style: TextStyle(fontSize: 11, color: Color(0xFFDBEAFE))),
+                                  Text(
+                                    track?.departmentName ?? 'Teknik Informatika',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Jalur Program', style: TextStyle(fontSize: 11, color: Color(0xFFDBEAFE))),
+                                  Flexible(
+                                    child: Text(
+                                      track?.trackName ?? 'Microcredential 2026',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () => _downloadRegistrationCard(context, reg, track),
+                            icon: const Icon(Icons.download_rounded, size: 17),
+                            label: const Text(
+                              'Unduh / Cetak Kartu Pendaftaran',
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF003BA5),
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Langkah Selanjutnya Card
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFECEEF8)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.fact_check_outlined, size: 17, color: Color(0xFF0052CC)),
+                            SizedBox(width: 8),
+                            Text(
+                              'Langkah Selanjutnya',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF161A30),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _buildNextStepItem(
+                          '1',
+                          'Simpan Kartu Bukti Pendaftaran',
+                          'Unduh dan simpan kartu di atas sebagai bukti resmi peserta PMB Microcredential Polibatam.',
+                        ),
+                        _buildNextStepItem(
+                          '2',
+                          'Pantau Email Terdaftar',
+                          'Informasi jadwal orientasi & pembagian kelas akan dikirim ke ${store.currentUser?.email ?? 'email Anda'}.',
+                        ),
+                        _buildNextStepItem(
+                          '3',
+                          'Hubungi Helpdesk Jika Diperlukan',
+                          'Gunakan menu Bantuan di bawah apabila ada pertanyaan lanjutan terkait daftar ulang.',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
 
                 // Butuh Bantuan Pendaftaran? Card
                 Container(

@@ -38,7 +38,7 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
     super.dispose();
   }
 
-  static const String _apiBase = 'http://127.0.0.1:8000/api/pmb';
+  static String get _apiBase => PmbDataStore.apiBaseUrl;
 
   Future<void> _sendOtp() async {
     setState(() {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Mail\PasswordResetOtpMail;
+use App\Mail\RegistrationVerifiedMail;
 use App\Models\AuditLog;
 use App\Models\ContactPerson;
 use App\Models\Document;
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 
 class PmbApiController extends Controller
@@ -487,12 +490,39 @@ class PmbApiController extends Controller
         $docType = in_array((string) $request->input('doc_type'), ['ktp', 'kk', 'ijazah'], true)
             ? (string) $request->input('doc_type')
             : 'ktp';
-        $fileName = trim((string) $request->input('file_name', $docType . '_upload.pdf'));
+
+        $storedPath = 'dokumen/' . trim((string) $request->input('file_name', $docType . '_upload.pdf'));
+        $logFileName = basename($storedPath);
+
+        if ($request->hasFile('document_file')) {
+            $request->validate([
+                'document_file' => ['file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
+            ], [
+                'document_file.mimes' => 'Format berkas harus JPG, PNG, atau PDF.',
+                'document_file.max' => 'Ukuran berkas maksimal 2 MB.',
+            ]);
+
+            $file = $request->file('document_file');
+            $logFileName = $file->getClientOriginalName();
+            $cloudFileName = $docType . '_reg' . $registration->registration_id . '_' . Str::random(12) . '.' . $file->getClientOriginalExtension();
+            $storedPath = 'dokumen/' . $cloudFileName;
+
+            try {
+                $uploaded = Storage::disk('s3')->putFileAs('dokumen', $file, $cloudFileName);
+                if ($uploaded === false) {
+                    throw new \RuntimeException('Upload S3 gagal.');
+                }
+                $storedPath = $uploaded;
+            } catch (Throwable $e) {
+                report($e);
+                Storage::disk('local')->putFileAs('dokumen', $file, $cloudFileName);
+            }
+        }
 
         $doc = Document::query()->updateOrCreate(
             ['registration_id' => $registration->registration_id, 'doc_type' => $docType],
             [
-                'file_path' => 'documents/' . $fileName,
+                'file_path' => $storedPath,
                 'status_verifikasi_admin' => 'menunggu',
                 'admin_revision_notes' => null,
                 'uploaded_at' => now(),
@@ -503,9 +533,13 @@ class PmbApiController extends Controller
             $registration->update(['status' => 'menunggu_verifikasi']);
         }
 
-        AuditLog::record($user->email, 'UPLOAD_DOKUMEN', strtoupper($docType) . ' (' . $registration->registrationCode() . ')', 'Unggah berkas ' . $fileName);
+        AuditLog::record($user->email, 'UPLOAD_DOKUMEN', strtoupper($docType) . ' (' . $registration->registrationCode() . ')', 'Unggah berkas ke Cloud: ' . $logFileName);
 
-        return response()->json(['status' => 'ok', 'document_id' => $doc->document_id]);
+        return response()->json([
+            'status' => 'ok',
+            'document_id' => $doc->document_id,
+            'file_path' => $storedPath,
+        ]);
     }
 
     /**
@@ -536,23 +570,145 @@ class PmbApiController extends Controller
         $rekening = Rekening::query()->where('is_active', true)->orderBy('rekening_id')->first()
             ?? Rekening::query()->orderBy('rekening_id')->first();
 
-        $fileName = trim((string) $request->input('file_name', 'bukti_transfer_bni.jpg'));
+        $storedPath = 'bukti_bayar/' . trim((string) $request->input('file_name', 'bukti_transfer_bni.jpg'));
+        $logFileName = basename($storedPath);
+
+        if ($request->hasFile('proof_file')) {
+            $request->validate([
+                'proof_file' => ['file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
+            ], [
+                'proof_file.mimes' => 'Format bukti transfer harus JPG, PNG, atau PDF.',
+                'proof_file.max' => 'Ukuran bukti transfer maksimal 2 MB.',
+            ]);
+
+            $file = $request->file('proof_file');
+            $logFileName = $file->getClientOriginalName();
+            $cloudFileName = 'bni_reg' . $registration->registration_id . '_' . Str::random(12) . '.' . $file->getClientOriginalExtension();
+            $storedPath = 'bukti_bayar/' . $cloudFileName;
+
+            try {
+                $uploaded = Storage::disk('s3')->putFileAs('bukti_bayar', $file, $cloudFileName);
+                if ($uploaded === false) {
+                    throw new \RuntimeException('Upload bukti bayar S3 gagal.');
+                }
+                $storedPath = $uploaded;
+            } catch (Throwable $e) {
+                report($e);
+                Storage::disk('local')->putFileAs('bukti_bayar', $file, $cloudFileName);
+            }
+        }
 
         $payment = Payment::query()->updateOrCreate(
             ['registration_id' => $registration->registration_id],
             [
                 'rekening_id' => $rekening?->rekening_id ?? 1,
                 'amount' => $rekening?->nominal_biaya ?? 200000,
-                'proof_file_path' => 'payments/' . $fileName,
+                'proof_file_path' => $storedPath,
                 'status_pembayaran' => 'menunggu',
                 'finance_notes' => null,
                 'payment_date' => now(),
             ]
         );
 
-        AuditLog::record($user->email, 'UPLOAD_BUKTI_BNI', $registration->registrationCode(), 'Unggah bukti transfer: ' . $fileName);
+        AuditLog::record($user->email, 'UPLOAD_BUKTI_BNI', $registration->registrationCode(), 'Unggah bukti transfer ke Cloud: ' . $logFileName);
 
-        return response()->json(['status' => 'ok', 'payment_id' => $payment->payment_id]);
+        return response()->json([
+            'status' => 'ok',
+            'payment_id' => $payment->payment_id,
+            'file_path' => $storedPath,
+        ]);
+    }
+
+    /**
+     * GET /api/pmb/files/document/{documentId} — Return 5-minute Supabase Signed URL for authorized viewer.
+     */
+    public function previewDocument(Request $request, int $documentId): JsonResponse
+    {
+        $viewerId = (int) $request->query('user_id', 0);
+        $viewer = User::query()->find($viewerId);
+        $document = Document::query()->with('registration')->find($documentId);
+
+        if ($document === null) {
+            return response()->json(['status' => 'error', 'message' => 'Dokumen tidak ditemukan.'], 404);
+        }
+
+        $isOwner = $viewer !== null && $document->registration?->user_id === $viewer->user_id;
+        $isAllowedRole = $viewer !== null && in_array($viewer->role, [UserRole::Admin, UserRole::SuperAdmin], true);
+
+        if (! $isOwner && ! $isAllowedRole) {
+            return response()->json(['status' => 'error', 'message' => 'Akses dokumen rahasia ditolak.'], 403);
+        }
+
+        $path = (string) $document->file_path;
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true);
+
+        try {
+            if (Storage::disk('s3')->exists($path)) {
+                $url = Storage::disk('s3')->temporaryUrl($path, now()->addMinutes(5));
+                AuditLog::record($viewer->email, 'VIEW_PRIVATE_DOC', 'DOC-' . $document->document_id, 'Melihat pratinjau ' . strtoupper($document->doc_type));
+
+                return response()->json([
+                    'status' => 'ok',
+                    'url' => $url,
+                    'file_name' => basename($path),
+                    'is_image' => $isImage,
+                ]);
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Berkas ini belum berupa file fisik di Cloud Storage. Silakan klik "Ganti" untuk mengunggah foto/PDF asli.',
+        ], 404);
+    }
+
+    /**
+     * GET /api/pmb/files/payment/{paymentId} — Return 5-minute Supabase Signed URL for payment proof.
+     */
+    public function previewPayment(Request $request, int $paymentId): JsonResponse
+    {
+        $viewerId = (int) $request->query('user_id', 0);
+        $viewer = User::query()->find($viewerId);
+        $payment = Payment::query()->with('registration')->find($paymentId);
+
+        if ($payment === null) {
+            return response()->json(['status' => 'error', 'message' => 'Bukti pembayaran tidak ditemukan.'], 404);
+        }
+
+        $isOwner = $viewer !== null && $payment->registration?->user_id === $viewer->user_id;
+        $isAllowedRole = $viewer !== null && in_array($viewer->role, [UserRole::Keuangan, UserRole::SuperAdmin], true);
+
+        if (! $isOwner && ! $isAllowedRole) {
+            return response()->json(['status' => 'error', 'message' => 'Akses bukti pembayaran ditolak.'], 403);
+        }
+
+        $path = (string) $payment->proof_file_path;
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true);
+
+        try {
+            if (Storage::disk('s3')->exists($path)) {
+                $url = Storage::disk('s3')->temporaryUrl($path, now()->addMinutes(5));
+                AuditLog::record($viewer->email, 'VIEW_PAYMENT_PROOF', 'PAY-' . $payment->payment_id, 'Melihat pratinjau bukti pembayaran');
+
+                return response()->json([
+                    'status' => 'ok',
+                    'url' => $url,
+                    'file_name' => basename($path),
+                    'is_image' => $isImage,
+                ]);
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Bukti pembayaran ini belum berupa file fisik di Cloud Storage. Silakan unggah ulang foto/PDF bukti transfer.',
+        ], 404);
     }
 
     /**
@@ -570,6 +726,13 @@ class PmbApiController extends Controller
         $registration = Registration::query()->with('documents')->find($registrationId);
         if ($registration === null) {
             return response()->json(['status' => 'error', 'message' => 'Data pendaftaran tidak ditemukan.'], 404);
+        }
+
+        if ($approveAll && in_array('revisi', array_values($perDocStatus), true)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Tidak dapat ACC semua berkas karena masih ada berkas yang berstatus revisi.',
+            ], 422);
         }
 
         DB::transaction(function () use ($registration, $approveAll, $perDocStatus, $revisionNotes, $verifierId): void {
@@ -613,6 +776,10 @@ class PmbApiController extends Controller
             $approveAll ? 'ACC semua berkas ' . $registration->full_name : 'Kirim revisi: ' . $revisionNotes
         );
 
+        if ($approveAll) {
+            $this->maybeSendRegistrationVerifiedEmail($registration->fresh(['user', 'track', 'payment']));
+        }
+
         return response()->json(['status' => 'ok']);
     }
 
@@ -647,7 +814,54 @@ class PmbApiController extends Controller
             $isLunas ? 'Pembayaran dikonfirmasi LUNAS' : 'Pembayaran ditolak: ' . $financeNotes
         );
 
+        if ($isLunas && $payment->registration !== null) {
+            $this->maybeSendRegistrationVerifiedEmail($payment->registration->fresh(['user', 'track', 'payment']));
+        }
+
         return response()->json(['status' => 'ok']);
+    }
+
+    /**
+     * Send automatic Gmail confirmation once both documents (selesai_terverifikasi) and payment (lunas) are verified.
+     */
+    private function maybeSendRegistrationVerifiedEmail(?Registration $registration): void
+    {
+        if ($registration === null) {
+            return;
+        }
+
+        if ($registration->status !== 'selesai_terverifikasi' || $registration->payment?->status_pembayaran !== 'lunas') {
+            return;
+        }
+
+        $email = trim((string) ($registration->user?->email ?? ''));
+        if ($email === '' || in_array((string) config('mail.default'), ['log', 'array'], true)) {
+            return;
+        }
+
+        $regCode = $registration->registrationCode();
+        $alreadySent = AuditLog::query()
+            ->where('action', 'EMAIL_TERVERIFIKASI')
+            ->where('object', $regCode)
+            ->exists();
+
+        if ($alreadySent) {
+            return;
+        }
+
+        try {
+            Mail::to($email)->send(new RegistrationVerifiedMail(
+                fullName: (string) $registration->full_name,
+                regCode: $regCode,
+                departmentName: (string) ($registration->track?->department_name ?? 'Teknik Informatika'),
+                trackName: (string) ($registration->track?->track_name ?? 'Microcredential 2026'),
+                recipientEmail: $email,
+            ));
+
+            AuditLog::record($email, 'EMAIL_TERVERIFIKASI', $regCode, 'Email konfirmasi pendaftaran terverifikasi terkirim ke Gmail');
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**

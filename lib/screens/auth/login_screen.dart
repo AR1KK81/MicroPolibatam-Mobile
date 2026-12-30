@@ -27,7 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   String? _errorMessage;
 
-  static const String _apiBase = 'http://127.0.0.1:8000/api/pmb';
+  static String get _apiBase => PmbDataStore.apiBaseUrl;
 
   @override
   void dispose() {

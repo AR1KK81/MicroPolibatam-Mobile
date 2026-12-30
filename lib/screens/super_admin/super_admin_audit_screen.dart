@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/pmb_data_store.dart';
+import '../../services/web_file_picker.dart';
 
 /// ============================================================================
 /// BAGIAN 4F: AUDIT LOG KEAMANAN (USER SUPER ADMIN)
@@ -82,10 +83,22 @@ class _SuperAdminAuditScreenState extends State<SuperAdminAuditScreen> {
                   ),
                   InkWell(
                     onTap: () {
+                      final rows = <List<String>>[
+                        ['ID Log', 'Aktor', 'Aksi', 'Objek', 'Hasil', 'Waktu'],
+                        ...logs.map((l) => [
+                              l.auditId.toString(),
+                              l.actor,
+                              l.action,
+                              l.object,
+                              l.result,
+                              l.timestamp,
+                            ]),
+                      ];
+                      downloadCsvFile('audit_logs_polibatam.csv', rows);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Mengunduh audit_logs_polibatam.csv (${logs.length} baris)...'),
-                          backgroundColor: const Color(0xFF003BA5),
+                          content: Text('Berhasil mengunduh audit_logs_polibatam.csv (${logs.length} baris).'),
+                          backgroundColor: const Color(0xFF059669),
                         ),
                       );
                     },

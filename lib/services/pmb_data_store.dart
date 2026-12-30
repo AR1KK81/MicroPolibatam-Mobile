@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -221,7 +222,19 @@ class AuditLogItem {
 
 class PmbDataStore extends ChangeNotifier {
   static final PmbDataStore instance = PmbDataStore._internal();
-  static const String apiBaseUrl = 'http://127.0.0.1:8000/api/pmb';
+
+  static const String _androidDefaultHost = String.fromEnvironment(
+    'API_HOST',
+    defaultValue: '192.168.1.29',
+  );
+
+  /// Otomatis mengikuti host saat ini (localhost di laptop, IP Wi-Fi di Android/HP)
+  static String get apiBaseUrl {
+    if (kIsWeb && Uri.base.host.isNotEmpty) {
+      return 'http://${Uri.base.host}:8000/api/pmb';
+    }
+    return 'http://$_androidDefaultHost:8000/api/pmb';
+  }
 
   UserAccount? currentUser;
   bool isSyncedWithMySql = false;
@@ -908,6 +921,46 @@ class PmbDataStore extends ChangeNotifier {
     return null;
   }
 
+  /// Ubah kata sandi langsung ke MySQL via Laravel API (`POST /api/pmb/account/change-password`)
+  Future<String?> changeCurrentUserPasswordApi({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    if (currentUser == null) return 'Sesi login tidak ditemukan.';
+    if (currentPassword.isEmpty) return 'Kata sandi saat ini wajib diisi.';
+    if (newPassword.length < 8) return 'Kata sandi baru minimal 8 karakter.';
+    if (newPassword != confirmPassword) return 'Konfirmasi kata sandi baru tidak cocok.';
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$apiBaseUrl/account/change-password'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({
+              'user_id': currentUser!.userId,
+              'current_password': currentPassword,
+              'new_password': newPassword,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && data['status'] == 'ok') {
+        currentUser!.password = newPassword;
+        notifyListeners();
+        await syncFromServer();
+        return null;
+      }
+      return (data['message'] ?? 'Gagal memperbarui kata sandi.').toString();
+    } catch (_) {
+      return 'Tidak dapat terhubung ke server Laravel. Pastikan server aktif.';
+    }
+  }
+
   // ================= HELPER LOOKUPS =================
   RegistrationItem getOrCreateCurrentMabaRegistration() {
     final user = currentUser!;
@@ -1016,6 +1069,150 @@ class PmbDataStore extends ChangeNotifier {
       'doc_type': docType,
       'file_name': fileName,
     });
+  }
+
+  /// Unggah file fisik dokumen (KTP/KK/Ijazah) langsung ke Laravel API -> Supabase Cloud Storage
+  Future<String?> uploadMabaDocumentFile({
+    required String docType,
+    required String fileName,
+    required Uint8List fileBytes,
+  }) async {
+    final reg = getOrCreateCurrentMabaRegistration();
+    final sizeLabel = fileBytes.length >= 1024 * 1024
+        ? '${(fileBytes.length / (1024 * 1024)).toStringAsFixed(2)} MB'
+        : '${(fileBytes.length / 1024).round()} KB';
+
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('$apiBaseUrl/maba/document'))
+        ..headers['Accept'] = 'application/json'
+        ..fields['user_id'] = (currentUser?.userId ?? reg.userId).toString()
+        ..fields['doc_type'] = docType
+        ..fields['file_name'] = fileName
+        ..files.add(http.MultipartFile.fromBytes('document_file', fileBytes, filename: fileName));
+
+      final streamed = await request.send().timeout(const Duration(seconds: 25));
+      final body = await streamed.stream.bytesToString();
+
+      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+        try {
+          final parsed = jsonDecode(body) as Map<String, dynamic>;
+          return (parsed['message'] ?? 'Gagal mengunggah berkas ke server.').toString();
+        } catch (_) {
+          return 'Gagal mengunggah berkas (HTTP ${streamed.statusCode}).';
+        }
+      }
+
+      // Perbarui state lokal langsung lalu sinkronisasi penuh dari server
+      final existing = documents.where((d) => d.registrationId == reg.registrationId && d.docType == docType).toList();
+      if (existing.isNotEmpty) {
+        existing.first.fileName = fileName;
+        existing.first.fileSize = sizeLabel;
+        existing.first.statusVerifikasi = 'menunggu';
+        existing.first.adminRevisionNotes = null;
+        existing.first.uploadedDate = 'Baru saja';
+      } else {
+        final newId = documents.isEmpty ? 1 : (documents.map((d) => d.documentId).reduce((a, b) => a > b ? a : b) + 1);
+        documents.add(
+          DocumentItem(
+            documentId: newId,
+            registrationId: reg.registrationId,
+            docType: docType,
+            fileName: fileName,
+            fileSize: sizeLabel,
+            uploadedDate: 'Baru saja',
+            statusVerifikasi: 'menunggu',
+          ),
+        );
+      }
+      notifyListeners();
+      await syncFromServer();
+      return null;
+    } catch (_) {
+      return 'Gagal terhubung ke server Laravel. Pastikan server aktif dan koneksi internet tersedia.';
+    }
+  }
+
+  /// Unggah file fisik bukti pembayaran BNI langsung ke Laravel API -> Supabase Cloud Storage
+  Future<String?> uploadMabaPaymentFile({
+    required String fileName,
+    required Uint8List fileBytes,
+  }) async {
+    final reg = getOrCreateCurrentMabaRegistration();
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('$apiBaseUrl/maba/payment'))
+        ..headers['Accept'] = 'application/json'
+        ..fields['user_id'] = (currentUser?.userId ?? reg.userId).toString()
+        ..fields['file_name'] = fileName
+        ..files.add(http.MultipartFile.fromBytes('proof_file', fileBytes, filename: fileName));
+
+      final streamed = await request.send().timeout(const Duration(seconds: 25));
+      final body = await streamed.stream.bytesToString();
+
+      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+        try {
+          final parsed = jsonDecode(body) as Map<String, dynamic>;
+          return (parsed['message'] ?? 'Gagal mengunggah bukti pembayaran.').toString();
+        } catch (_) {
+          return 'Gagal mengunggah bukti pembayaran (HTTP ${streamed.statusCode}).';
+        }
+      }
+
+      final existing = payments.where((p) => p.registrationId == reg.registrationId).toList();
+      if (existing.isNotEmpty) {
+        existing.first.proofFileName = fileName;
+        existing.first.statusPembayaran = 'menunggu';
+        existing.first.financeNotes = null;
+        existing.first.paymentDate = 'Baru saja';
+      } else {
+        final newId = payments.isEmpty ? 1 : (payments.map((p) => p.paymentId).reduce((a, b) => a > b ? a : b) + 1);
+        payments.add(
+          PaymentItem(
+            paymentId: newId,
+            registrationId: reg.registrationId,
+            rekeningId: mainRekening.rekeningId,
+            amount: mainRekening.nominalBiaya,
+            proofFileName: fileName,
+            statusPembayaran: 'menunggu',
+            paymentDate: 'Baru saja',
+          ),
+        );
+      }
+      notifyListeners();
+      await syncFromServer();
+      return null;
+    } catch (_) {
+      return 'Gagal terhubung ke server Laravel. Pastikan server aktif dan koneksi internet tersedia.';
+    }
+  }
+
+  /// Ambil Temporary Signed URL (berlaku 5 menit) dari Supabase Cloud Storage via Laravel API
+  Future<Map<String, dynamic>> fetchFilePreview({
+    required String kind, // 'document' atau 'payment'
+    required int id,
+  }) async {
+    final uid = currentUser?.userId ?? 0;
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$apiBaseUrl/files/$kind/$id?user_id=$uid'),
+            headers: {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 12));
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && data['status'] == 'ok') {
+        return data;
+      }
+      return {
+        'status': 'error',
+        'message': (data['message'] ?? 'Gagal membuka pratinjau berkas.').toString(),
+      };
+    } catch (_) {
+      return {
+        'status': 'error',
+        'message': 'Tidak dapat terhubung ke server untuk memuat pratinjau berkas.',
+      };
+    }
   }
 
   void uploadMabaPayment(String fileName) {

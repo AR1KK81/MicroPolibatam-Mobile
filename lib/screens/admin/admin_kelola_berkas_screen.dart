@@ -81,22 +81,6 @@ class _AdminKelolaBerkasScreenState extends State<AdminKelolaBerkasScreen> {
                   Container(
                     width: 34,
                     height: 34,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFE1E6F5)),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.notifications_none,
-                      size: 18,
-                      color: Color(0xFF434655),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 34,
-                    height: 34,
                     decoration: const BoxDecoration(
                       color: Color(0xFF003BA5),
                       shape: BoxShape.circle,

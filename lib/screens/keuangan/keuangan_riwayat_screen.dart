@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/pmb_data_store.dart';
+import '../../services/web_file_picker.dart';
 import 'keuangan_verifikasi_bayar_screen.dart';
 
 /// ============================================================================
@@ -446,27 +447,44 @@ class _KeuanganRiwayatScreenState extends State<KeuanganRiwayatScreen> {
                 // Ekspor Log Transaksi (.CSV) Button
                 SizedBox(
                   width: double.infinity,
-                  child: OutlinedButton(
+                  child: OutlinedButton.icon(
                     onPressed: () {
+                      final rows = <List<String>>[
+                        ['ID Pembayaran', 'No. Reg', 'Nama Pendaftar', 'Nominal (Rp)', 'Status Pembayaran', 'Catatan Keuangan', 'Waktu Pembayaran'],
+                        ...filtered.map((p) {
+                          final reg = widget.store.getRegistrationById(p.registrationId);
+                          return [
+                            'PAY-${p.paymentId}',
+                            reg?.regCode ?? '-',
+                            reg?.fullName ?? '-',
+                            p.amount.toInt().toString(),
+                            p.statusPembayaran.toUpperCase(),
+                            p.financeNotes ?? '-',
+                            p.paymentDate,
+                          ];
+                        }),
+                      ];
+                      downloadCsvFile('log_transaksi_keuangan_pmb.csv', rows);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            'Mengekspor log_transaksi_keuangan_pmb.csv (${filtered.length} transaksi)...',
+                            'Berhasil mengunduh log_transaksi_keuangan_pmb.csv (${filtered.length} transaksi).',
                           ),
-                          backgroundColor: const Color(0xFF003BA5),
+                          backgroundColor: const Color(0xFF059669),
                         ),
                       );
                     },
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text(
+                      'Ekspor Log Transaksi (.CSV)',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
                     style: OutlinedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: const Color(0xFF003BA5),
                       side: const BorderSide(color: Color(0xFFBFD4FF)),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                    child: const Text(
-                      '⬇ Ekspor Log Transaksi (.CSV)',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../services/pmb_data_store.dart';
+import '../../services/web_file_picker.dart';
 import '../../widgets/pmb_widgets.dart';
 
 /// ============================================================================
@@ -59,6 +60,61 @@ class _MabaFormulirScreenState extends State<MabaFormulirScreen> {
     super.dispose();
   }
 
+  Future<void> _pickBirthDate() async {
+    DateTime initial = DateTime(2006, 5, 12);
+    final raw = _birthDateController.text.trim();
+    final slashParts = raw.split('/');
+    if (slashParts.length == 3) {
+      final d = int.tryParse(slashParts[0]);
+      final m = int.tryParse(slashParts[1]);
+      final y = int.tryParse(slashParts[2]);
+      if (d != null && m != null && y != null && y >= 1960 && y <= DateTime.now().year) {
+        initial = DateTime(y, m, d);
+      }
+    } else {
+      final parsed = DateTime.tryParse(raw);
+      if (parsed != null) {
+        initial = parsed;
+      }
+    }
+
+    final now = DateTime.now();
+    if (initial.isAfter(now)) {
+      initial = DateTime(2006, 5, 12);
+    }
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1960, 1, 1),
+      lastDate: now,
+      helpText: 'Pilih Tanggal Lahir',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
+      builder: (ctx, child) {
+        return Theme(
+          data: Theme.of(ctx).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF0052CC),
+              onPrimary: Colors.white,
+              onSurface: Color(0xFF161A30),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      final dd = picked.day.toString().padLeft(2, '0');
+      final mm = picked.month.toString().padLeft(2, '0');
+      final yyyy = picked.year.toString();
+      setState(() {
+        _birthDateController.text = '$dd/$mm/$yyyy';
+      });
+    }
+  }
+
   void _saveBiodataAndNext() {
     widget.store.saveMabaBiodata(
       fullName: _nameController.text.trim(),
@@ -78,115 +134,96 @@ class _MabaFormulirScreenState extends State<MabaFormulirScreen> {
     );
   }
 
-  void _simulateFileUpload(String docType, String defaultFileName) {
-    final controller = TextEditingController(text: defaultFileName);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          'Unggah Berkas ${docType.toUpperCase()}',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+  Future<void> _simulateFileUpload(String docType, String defaultFileName) async {
+    final picked = await pickDocumentFromDevice(accept: '.jpg,.jpeg,.png,.pdf');
+    if (picked == null || !mounted) return;
+
+    if (picked.sizeInBytes > 2 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ukuran file melebihi batas maksimal 2 MB.'),
+          backgroundColor: Color(0xFFB91C1C),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Format JPG, PNG, atau PDF (Maks. 2 MB):',
-              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFFF4F2FF),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ],
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Mengunggah ${picked.name} ke Cloud Storage...'),
+        backgroundColor: const Color(0xFF0052CC),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+
+    final err = await widget.store.uploadMabaDocumentFile(
+      docType: docType,
+      fileName: picked.name,
+      fileBytes: picked.bytes,
+    );
+
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          err ?? 'Dokumen ${docType.toUpperCase()} (${picked.name}) berhasil diunggah ke Cloud Storage!',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              widget.store.uploadMabaDocument(docType, controller.text.trim());
-              Navigator.pop(ctx);
-              setState(() {});
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Dokumen ${docType.toUpperCase()} berhasil diunggah!'),
-                  backgroundColor: const Color(0xFF059669),
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF003BA5),
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Unggah Sekarang'),
-          ),
-        ],
+        backgroundColor: err == null ? const Color(0xFF059669) : const Color(0xFFB91C1C),
       ),
     );
   }
 
-  void _simulatePaymentUpload() {
-    final reg = widget.store.getOrCreateCurrentMabaRegistration();
-    final cleanName = reg.fullName.toLowerCase().replaceAll(' ', '_');
-    final controller = TextEditingController(text: 'struk_bni_$cleanName.jpg');
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Unggah Bukti Transfer BNI',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+  Future<void> _simulatePaymentUpload() async {
+    final picked = await pickDocumentFromDevice(accept: '.jpg,.jpeg,.png,.pdf');
+    if (picked == null || !mounted) return;
+
+    if (picked.sizeInBytes > 2 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ukuran bukti transfer melebihi batas maksimal 2 MB.'),
+          backgroundColor: Color(0xFFB91C1C),
         ),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: 'Nama File Struk / Resi BNI',
-            filled: true,
-            fillColor: const Color(0xFFF4F2FF),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              widget.store.uploadMabaPayment(controller.text.trim());
-              Navigator.pop(ctx);
-              setState(() {});
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Bukti transfer BNI berhasil diunggah dan menunggu validasi Staf Keuangan!'),
-                  backgroundColor: Color(0xFF059669),
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF003BA5),
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Simpan Bukti Transfer'),
-          ),
-        ],
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Mengunggah bukti transfer ${picked.name} ke Cloud Storage...'),
+        backgroundColor: const Color(0xFF0052CC),
+        duration: const Duration(seconds: 2),
       ),
+    );
+
+    final err = await widget.store.uploadMabaPaymentFile(
+      fileName: picked.name,
+      fileBytes: picked.bytes,
+    );
+
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          err ?? 'Bukti transfer BNI (${picked.name}) berhasil diunggah ke Cloud Storage dan menunggu validasi Staf Keuangan!',
+        ),
+        backgroundColor: err == null ? const Color(0xFF059669) : const Color(0xFFB91C1C),
+      ),
+    );
+  }
+
+  Future<void> _openFilePreview({
+    required String kind,
+    required int id,
+    required String title,
+  }) async {
+    await showPmbFilePreviewModal(
+      context,
+      widget.store,
+      kind: kind,
+      id: id,
+      title: title,
     );
   }
 
@@ -672,16 +709,25 @@ class _MabaFormulirScreenState extends State<MabaFormulirScreen> {
                         const SizedBox(height: 6),
                         TextField(
                           controller: _birthDateController,
+                          readOnly: true,
+                          onTap: _pickBirthDate,
+                          mouseCursor: SystemMouseCursors.click,
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: Color(0xFF161A30),
                           ),
                           decoration: InputDecoration(
+                            hintText: 'Pilih tanggal',
                             prefixIcon: const Icon(
                               Icons.calendar_today_outlined,
                               size: 16,
-                              color: Color(0xFF525866),
+                              color: Color(0xFF0052CC),
+                            ),
+                            suffixIcon: const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: Color(0xFF64748B),
                             ),
                             filled: true,
                             fillColor: const Color(0xFFF4F2FF),
@@ -1105,6 +1151,38 @@ class _MabaFormulirScreenState extends State<MabaFormulirScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => _openFilePreview(
+                            kind: 'document',
+                            id: doc.documentId,
+                            title: def['title'] as String,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE8F0FE),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFBFDBFE)),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.visibility_outlined, size: 13, color: Color(0xFF0052CC)),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Lihat',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0052CC),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
                         InkWell(
                           onTap: () => _simulateFileUpload(type, def['defaultFile'] as String),
                           borderRadius: BorderRadius.circular(12),
@@ -1858,6 +1936,38 @@ class _MabaFormulirScreenState extends State<MabaFormulirScreen> {
                               style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
                             ),
                           ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: () => _openFilePreview(
+                          kind: 'payment',
+                          id: payment.paymentId,
+                          title: 'Bukti Transfer BNI',
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE8F0FE),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFBFDBFE)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.visibility_outlined, size: 13, color: Color(0xFF0052CC)),
+                              SizedBox(width: 4),
+                              Text(
+                                'Lihat',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0052CC),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],

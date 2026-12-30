@@ -343,58 +343,114 @@ class MabaProfilScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                       side: const BorderSide(color: Color(0xFFECEEF8)),
                     ),
-                    child: InkWell(
-                      onTap: () => showPmbPrivacyPolicyModal(context),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
+                    child: Column(
+                      children: [
+                        InkWell(
+                          onTap: () => showPmbChangePasswordModal(context, store),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEBF2FF),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: const Icon(
-                                    Icons.lock_outline_rounded,
-                                    size: 19,
-                                    color: Color(0xFF0052CC),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                const Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                Row(
                                   children: [
-                                    Text(
-                                      'Kebijakan Privasi Data',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF161A30),
+                                    Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEBF2FF),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: const Icon(
+                                        Icons.key_rounded,
+                                        size: 19,
+                                        color: Color(0xFF0052CC),
                                       ),
                                     ),
-                                    Text(
-                                      'Keamanan arsip pendaftar Polibatam',
-                                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                    const SizedBox(width: 12),
+                                    const Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Ubah Kata Sandi',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF161A30),
+                                          ),
+                                        ),
+                                        Text(
+                                          'Perbarui keamanan login akun Anda',
+                                          style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 22,
+                                  color: Color(0xFF94A3B8),
+                                ),
                               ],
                             ),
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              size: 22,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                        const Divider(color: Color(0xFFF1F5F9), height: 1),
+                        InkWell(
+                          onTap: () => showPmbPrivacyPolicyModal(context),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEBF2FF),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: const Icon(
+                                        Icons.lock_outline_rounded,
+                                        size: 19,
+                                        color: Color(0xFF0052CC),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    const Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Kebijakan Privasi Data',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF161A30),
+                                          ),
+                                        ),
+                                        Text(
+                                          'Keamanan arsip pendaftar Polibatam',
+                                          style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 22,
+                                  color: Color(0xFF94A3B8),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

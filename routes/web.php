@@ -37,6 +37,8 @@ Route::prefix('api/pmb')->middleware('flutter.cors')->group(function (): void {
     Route::post('/maba/biodata', [PmbApiController::class, 'saveMabaBiodata'])->name('api.pmb.maba.biodata');
     Route::post('/maba/document', [PmbApiController::class, 'uploadMabaDocument'])->name('api.pmb.maba.document');
     Route::post('/maba/payment', [PmbApiController::class, 'uploadMabaPayment'])->name('api.pmb.maba.payment');
+    Route::get('/files/document/{documentId}', [PmbApiController::class, 'previewDocument'])->name('api.pmb.files.document');
+    Route::get('/files/payment/{paymentId}', [PmbApiController::class, 'previewPayment'])->name('api.pmb.files.payment');
 
     // Admin Akademik endpoints
     Route::post('/admin/verify-registration', [PmbApiController::class, 'verifyRegistration'])->name('api.pmb.admin.verify');

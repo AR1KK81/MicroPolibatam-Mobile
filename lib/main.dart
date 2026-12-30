@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'services/pmb_data_store.dart';
-import 'screens/auth/login_screen.dart';
+import 'screens/auth/landing_screen.dart';
+import 'screens/auth/splash_screen.dart';
 import 'screens/maba/maba_shell_screen.dart';
 import 'screens/admin/admin_shell_screen.dart';
 import 'screens/keuangan/keuangan_shell_screen.dart';
@@ -19,10 +20,14 @@ class MicroPolibatamApp extends StatefulWidget {
 
 class _MicroPolibatamAppState extends State<MicroPolibatamApp> {
   final PmbDataStore store = PmbDataStore.instance;
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  bool _showSplash = true;
+  bool _wasLoggedIn = false;
 
   @override
   void initState() {
     super.initState();
+    _wasLoggedIn = store.currentUser != null;
     store.addListener(_onStoreChanged);
   }
 
@@ -33,9 +38,13 @@ class _MicroPolibatamAppState extends State<MicroPolibatamApp> {
   }
 
   void _onStoreChanged() {
-    if (mounted) {
-      setState(() {});
+    if (!mounted) return;
+    final isNowLoggedIn = store.currentUser != null;
+    if (isNowLoggedIn != _wasLoggedIn) {
+      _wasLoggedIn = isNowLoggedIn;
+      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
     }
+    setState(() {});
   }
 
   /// Pembungkus frame mobile `max-w-[430px]` dengan latar luar `#EEF2FA` dan bayangan halus
@@ -66,9 +75,18 @@ class _MicroPolibatamAppState extends State<MicroPolibatamApp> {
     final currentUser = store.currentUser;
 
     Widget homeScreen;
-    if (currentUser == null) {
-      // Halaman Login menggunakan full-width gradient persis seperti `resources/views/auth/login.blade.php`
-      homeScreen = LoginScreen(store: store);
+    if (_showSplash) {
+      homeScreen = _wrapMobileFrame(
+        SplashScreen(
+          onFinished: () {
+            if (mounted) {
+              setState(() => _showSplash = false);
+            }
+          },
+        ),
+      );
+    } else if (currentUser == null) {
+      homeScreen = _wrapMobileFrame(LandingScreen(store: store));
     } else {
       Widget roleShell;
       switch (currentUser.role) {
@@ -90,7 +108,8 @@ class _MicroPolibatamAppState extends State<MicroPolibatamApp> {
     }
 
     return MaterialApp(
-      title: 'Masuk — Sistem PMB Microcredential Polibatam',
+      navigatorKey: _navigatorKey,
+      title: 'Micro Polibatam — Sistem PMB Microcredential Polibatam',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
